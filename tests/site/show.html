@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Harbor Lights</title>
+<meta property="og:site_name" content="StreamBox">
+<link rel="stylesheet" href="site.css">
+<body>
+<!--
+  s, e       season and episode (two seasons of three episodes)
+  player     same | cross (cross needs a second server on port + 1)
+  next       none | button | late (appears 6 s after 95%) | auto (countdown at 95%, moves on at the end)
+  spa        1 = switch episodes with pushState; the video source follows 1.5 s later
+  minutes    length of the media, may be a fraction
+-->
+<h1 id="heading"></h1>
+<div id="player"></div>
+<div id="next-area"></div>
+<p><button id="switch" type="button" hidden>Switch to another episode</button></p>
+<h2>Episodes</h2>
+<ul class="episode-list" id="list"></ul>
+<script src="shared.js"></script>
+<script src="player-box.js"></script>
+<script>
+  const PER_SEASON = 3;
+  const SEASONS = 2;
+  const mode = params.get('next') || 'none';
+  const spa = params.get('spa') === '1';
+  const byId = (id) => document.getElementById(id);
+  let season, episode, lateTimer;
+
+  const linkTo = (s, e) => {
+    const p = new URLSearchParams(location.search);
+    p.set('s', s);
+    p.set('e', e);
+    return `show.html?${p}`;
+  };
+
+  function following() {
+    if (episode < PER_SEASON) return [season, episode + 1];
+    return season < SEASONS ? [season + 1, 1] : null;
+  }
+
+  function render() {
+    const p = new URLSearchParams(location.search);
+    season = Number(p.get('s')) || 1;
+    episode = Number(p.get('e')) || 1;
+    document.title = `Watch Harbor Lights Season ${season} Episode ${episode} Online Free | StreamBox`;
+    byId('heading').textContent = `Harbor Lights, season ${season}, episode ${episode}`;
+    byId('next-area').replaceChildren();
+    clearTimeout(lateTimer);
+    if (mode === 'button') showNext('Next episode');
+
+    byId('list').replaceChildren();
+    for (let s = 1; s <= SEASONS; s++) {
+      for (let e = 1; e <= PER_SEASON; e++) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = linkTo(s, e);
+        link.textContent = `S${s} E${e}`;
+        if (s === season && e === episode) item.className = 'active';
+        item.append(link);
+        byId('list').append(item);
+      }
+    }
+  }
+
+  function showNext(label) {
+    const to = following();
+    if (!to || byId('next')) return;
+    const link = document.createElement('a');
+    link.id = 'next';
+    link.href = linkTo(...to);
+    link.textContent = label;
+    if (spa) link.addEventListener('click', (e) => { e.preventDefault(); goTo(...to); });
+    byId('next-area').append(link);
+  }
+
+  function goTo(s, e) {
+    if (!spa) {
+      location.href = linkTo(s, e);
+      return;
+    }
+    history.pushState(null, '', linkTo(s, e));
+    render();
+    setTimeout(player.reload, 1500);
+  }
+
+  render();
+  const player = createPlayer((state) => {
+    if (mode === 'late' && state === 'near-end') lateTimer = setTimeout(() => showNext('Up next'), 6000);
+    if (mode === 'auto' && state === 'near-end') showNext('Next episode starts soon');
+    if (mode === 'auto' && state === 'ended' && following()) goTo(...following());
+  });
+
+  addEventListener('popstate', () => { render(); setTimeout(player.reload, 1500); });
+  byId('switch').hidden = !spa;
+  byId('switch').addEventListener('click', () => goTo(...(following() || [1, 1])));
+</script>
+</body>
+</html>

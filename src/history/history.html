@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch History Saver</title>
+  <link rel="icon" href="../../icons/32.png">
+  <link rel="stylesheet" href="../ui.css">
+  <link rel="stylesheet" href="history.css">
+</head>
+<body>
+  <header class="top">
+    <p class="product">Watch History Saver</p>
+    <nav aria-label="Pages">
+      <a href="#history" id="nav-history">History</a>
+      <a href="#settings" id="nav-settings">Settings</a>
+    </nav>
+    <div class="who">
+      <label for="profile">Profile</label>
+      <select id="profile"></select>
+    </div>
+  </header>
+
+  <main id="view-history">
+    <div class="page-head">
+      <h1 id="history-title" tabindex="-1">History</h1>
+      <button type="button" id="add" aria-expanded="false" aria-controls="add-panel">Add title</button>
+    </div>
+    <div id="add-panel" class="panel" hidden></div>
+    <div class="tools">
+      <div class="search">
+        <label class="sr" for="search">Search your history</label>
+        <input type="search" id="search" placeholder="Search by title or site" autocomplete="off">
+      </div>
+      <fieldset class="filter">
+        <legend class="sr">Show</legend>
+        <label><input type="radio" name="filter" value="all" checked>All</label>
+        <label><input type="radio" name="filter" value="series">Series</label>
+        <label><input type="radio" name="filter" value="movie">Movies</label>
+      </fieldset>
+      <label class="check"><input type="checkbox" id="show-hidden">Show hidden</label>
+    </div>
+    <p id="count" class="muted" role="status"></p>
+    <ul id="list"></ul>
+    <button type="button" id="more" hidden>Show more titles</button>
+  </main>
+
+  <main id="view-settings" hidden>
+    <div class="page-head"><h1 id="settings-title" tabindex="-1">Settings</h1></div>
+
+    <section aria-labelledby="h-sites">
+      <h2 id="h-sites">Sites</h2>
+      <div>
+        <p>Your place is only saved on sites you turn on. These choices belong to the current profile.</p>
+        <ul id="sites" class="rows"></ul>
+        <p id="no-sites" class="muted" hidden>No sites yet. They appear here once you've answered for one.</p>
+        <p class="hint">Forgetting a site means we'll ask about it again as if it were new. Titles already saved stay in your list.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-moved">
+      <h2 id="h-moved">This site moved</h2>
+      <div>
+        <p>If a site changed its address, update your saved links to match. You'll see which titles change before anything is updated.</p>
+        <form id="move" novalidate>
+          <div class="fields">
+            <div class="field"><label for="move-from">Old address</label><input type="text" id="move-from" list="move-sites" placeholder="old.example" autocomplete="off" inputmode="url"></div>
+            <div class="field"><label for="move-to">New address</label><input type="text" id="move-to" placeholder="new.example" autocomplete="off" inputmode="url"></div>
+          </div>
+          <datalist id="move-sites"></datalist>
+          <p id="move-error" class="form-error" role="alert"></p>
+          <div class="actions"><button type="submit">Preview changes</button></div>
+        </form>
+        <div id="move-preview" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-watching">
+      <h2 id="h-watching">Watching</h2>
+      <div>
+        <div class="setting">
+          <label for="min-minutes">Ignore videos shorter than<span class="hint" id="min-hint">Keeps ads and trailers out of your list.</span></label>
+          <span class="unit"><input type="number" id="min-minutes" min="0" max="600" step="any" aria-describedby="min-hint"> minutes</span>
+        </div>
+        <div class="setting">
+          <label for="ask-minutes">Ask about a new site after<span class="hint" id="ask-hint">Counts time actually spent watching.</span></label>
+          <span class="unit"><input type="number" id="ask-minutes" min="0" max="600" step="any" aria-describedby="ask-hint"> minutes</span>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-alerts" id="alerts">
+      <h2 id="h-alerts">New episode alerts</h2>
+      <div>
+        <p>Get a notification when a new episode of a series in your list has aired. It may take longer to reach the site you use.</p>
+        <p>To do this, the titles of your series are sent to TVmaze, a free episode database. Nothing else from your list is sent: no movies, sites or times. Hidden titles are left out.</p>
+        <div class="actions" id="alerts-actions"></div>
+        <div id="alerts-shows" hidden>
+          <h3>Your series</h3>
+          <ul id="shows" class="rows"></ul>
+          <p id="no-shows" class="muted" hidden>There are no series in your list yet.</p>
+        </div>
+        <p class="hint">Episode data from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-updates">
+      <h2 id="h-updates">Updates</h2>
+      <div>
+        <div class="setting">
+          <label for="update-notifs">Tell me what changed after an update</label>
+          <input type="checkbox" class="switch" role="switch" id="update-notifs">
+        </div>
+        <div class="setting">
+          <label for="release-check">Check GitHub for new versions<span class="hint" id="release-hint">Only used if you installed the extension from GitHub yourself. Checks once a day and sends none of your history.</span></label>
+          <input type="checkbox" class="switch" role="switch" id="release-check" aria-describedby="release-hint">
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-delete">
+      <h2 id="h-delete">Auto-delete</h2>
+      <div>
+        <div class="setting">
+          <label for="auto-delete">Delete titles I haven't watched for</label>
+          <select id="auto-delete">
+            <option value="0">Off</option>
+            <option value="3">3 months</option>
+            <option value="6">6 months</option>
+            <option value="12">12 months</option>
+          </select>
+        </div>
+        <div id="auto-confirm" class="panel" hidden></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-backup">
+      <h2 id="h-backup">Backup</h2>
+      <div>
+        <p class="warning"><strong>Removing the extension deletes your history.</strong> Export it first if you want to keep it or move to another browser.</p>
+        <p>The export includes every profile. The file isn't locked, so anyone who has it can read it.</p>
+        <div class="actions">
+          <button type="button" id="export">Export history</button>
+          <button type="button" id="import">Import history</button>
+          <input type="file" id="import-file" accept=".json,application/json" aria-label="History file to import" hidden>
+        </div>
+        <p class="hint">Importing adds to what you have. If a title is in both, the newer one is kept.</p>
+        <p id="backup-result" role="status"></p>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-privacy">
+      <h2 id="h-privacy">Hidden titles and profiles</h2>
+      <div>
+        <p>Hiding a title keeps your list tidy. It isn't a lock: anyone using this browser can choose Show hidden. Profiles aren't private from each other either. You can add, rename and delete them from the extension's popup.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a id="website" target="_blank" rel="noopener" hidden>About and privacy</a>
+    <span id="version" class="muted"></span>
+  </footer>
+  <div id="messages" aria-live="polite"></div>
+  <script src="../lib/parse.js"></script>
+  <script src="../ui.js"></script>
+  <script src="history.js"></script>
+</body>
+</html>

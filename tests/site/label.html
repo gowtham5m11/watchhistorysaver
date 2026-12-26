@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Harbor Lights</title>
+<link rel="stylesheet" href="site.css">
+<style>#box { position: relative; } #label { position: absolute; top: 60px; left: 300px; color: #fff; margin: 0; }</style>
+<body>
+<!-- Starts and changes episodes without changing its address; only a label over the video says which one. -->
+<div id="box"><div id="player"></div><p id="label" hidden></p></div>
+<button id="play" type="button">Play</button> <button id="more" type="button">Skip ahead one</button>
+<ul id="list"></ul>
+<script src="shared.js"></script>
+<script src="player-box.js"></script>
+<script>
+  const label = document.getElementById('label');
+  const player = createPlayer(() => {});
+  let episode = 0;
+  for (const n of [1, 2, 3]) {
+    const a = document.createElement('a');
+    a.href = `label.html/season-1/episode-${n}`;
+    a.textContent = `S1 E${n}`;
+    document.getElementById('list').append(a, ' ');
+  }
+  function start() {
+    episode++;
+    player.reload();
+    label.hidden = false;
+    label.textContent = `S1 E${episode} The Pier · 10m`;
+  }
+  document.getElementById('play').onclick = start;
+  document.getElementById('more').onclick = start;
+</script>

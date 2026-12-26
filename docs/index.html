@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch History Saver</title>
+  <meta name="description" content="A browser extension that remembers your episode and your place in movies and shows, on the sites you choose.">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="index.html"><img src="icon.png" alt="">Watch History Saver</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="#start">How it works</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#data">Your data</a></li>
+      <li><a href="#whats-new">What’s new</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+  <h1>Pick up a show or movie where you stopped</h1>
+  <p class="lead">Watch History Saver is a browser extension that remembers which episode you were on and the exact time you reached. It works on the sites you choose, and you don’t need an account.</p>
+
+  <figure>
+    <div class="player" role="img" aria-label="Illustration: a video player showing The Lantern Keepers, season 2 episode 5. A small prompt asks Resume from 42:10? with two choices, Resume and Start over.">
+      <div class="title">The Lantern Keepers, S2 E5</div>
+      <div class="prompt">
+        <b>Resume from 42:10?</b>
+        <div class="choices"><span class="main">Resume</span><span>Start over</span></div>
+      </div>
+      <div class="controls"><i></i><span>0:03</span><span class="track"></span><span>51:20</span></div>
+    </div>
+    <figcaption>An illustration with a made-up show. The real prompt may look slightly different.</figcaption>
+  </figure>
+
+  <section id="start">
+    <h2>Right after installing</h2>
+    <div>
+      <p>Nothing appears at first. That’s intended.</p>
+      <ol>
+        <li>Play something as you normally would.</li>
+        <li>After about 5 minutes of playback, a small prompt asks whether to save your place on this site.</li>
+        <li>Choose <strong>Yes</strong> and your progress is kept, including the minutes you just watched. From then on it saves in the background.</li>
+      </ol>
+      <p>If you choose <strong>No</strong>, or leave the prompt alone for 15 seconds, it asks once more the first time you pause. After a second no, it never asks on that site again.</p>
+      <p>Changed your mind? Open the site, click the extension’s icon in the toolbar and turn on <strong>Track this site</strong>. You can turn a site off the same way. If you can’t see the icon, look in your browser’s extensions menu.</p>
+    </div>
+  </section>
+
+  <section id="resume">
+    <h2>Coming back</h2>
+    <div>
+      <p>When you reopen something you didn’t finish, a prompt asks <strong>Resume from 42:10?</strong> Choose <strong>Resume</strong> or <strong>Start over</strong>. It never jumps by itself.</p>
+      <p>The toolbar icon opens your recent titles, each with its episode, your time and a link back to the page. The full history page lets you search, edit, hide and delete titles, or add one yourself.</p>
+      <p>Some sites don’t label their episodes clearly. If a title or episode is wrong, correct it and the extension remembers your correction.</p>
+    </div>
+  </section>
+
+  <section id="next">
+    <h2>Next episode</h2>
+    <div>
+      <p>Near the end of an episode, the extension checks whether the site has its own next-episode button or countdown. If it does, the extension stays out of the way.</p>
+      <p>If it doesn’t, and the page has a link that can be trusted, you’ll see a prompt such as <strong>Next: S2 E6</strong>. It plays only if you choose it. On some sites the extension may miss the site’s own button, so you could see both.</p>
+    </div>
+  </section>
+
+  <section id="access">
+    <h2>Why it needs access to all sites</h2>
+    <div>
+      <p>During installation, your browser warns that the extension can read and change your data on all websites. That is a broad permission, so here is what it’s for.</p>
+      <ul>
+        <li>The extension can’t know in advance which sites you watch on. It has to be on a page to notice that a video is playing.</li>
+        <li>Many sites load their player from a different address, so access to a single site often isn’t enough.</li>
+      </ul>
+      <p>On the pages you open, it reads the address, the title, episode details and the state of any video. Until you say yes on a site, your progress there is held only temporarily, and it’s gone when you close the browser. It doesn’t run in private windows.</p>
+      <p>You don’t have to take our word for it. <a href="https://github.com/gowtham5m11/watchhistorysaver">The source code is public</a>.</p>
+    </div>
+  </section>
+
+  <section id="data">
+    <h2>Your data</h2>
+    <div>
+      <p>Your history stays in this browser. There is no account, no sync, no advertising and no analytics.</p>
+      <p class="note"><strong>Removing the extension deletes your history.</strong> Export it to a file first from the full history page, under Settings. You can import that file again later, or in another browser.</p>
+      <p>The extension contacts other services only in these cases:</p>
+      <ul>
+        <li><strong>New episode alerts</strong> are off until you turn them on. They send the titles of series in your list to <a href="https://www.tvmaze.com/">TVmaze</a>, a public episode database. Movies, hidden or muted titles, sites and watch times are not sent.</li>
+        <li><strong>Version checks</strong> happen only if you installed from GitHub. Once a day the extension asks GitHub for the latest version number. You can turn this off in Settings.</li>
+        <li><strong>Wrong title reports</strong> open a pre-filled GitHub issue. Nothing is submitted until you submit it yourself. Issues are public, so read it first.</li>
+      </ul>
+      <p>The <a href="privacy.html">privacy policy</a> has the full details.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <div>
+      <h3>Firefox</h3>
+      <p>Coming to Firefox Add-ons. It isn’t available there yet.</p>
+
+      <h3>Chrome, Brave and Arc</h3>
+      <p>For now you install it from a downloaded folder. You need version 121 or later of Chrome, or a browser based on it.</p>
+      <ol>
+        <li><a class="button" href="https://github.com/gowtham5m11/watchhistorysaver/releases/latest/download/watch-history-saver.zip">Download the extension</a></li>
+        <li>Unzip it and move the folder somewhere permanent, such as Documents.</li>
+        <li>Type your browser’s extensions address into the address bar: <code>chrome://extensions</code>, <code>brave://extensions</code> or <code>arc://extensions</code>.</li>
+        <li>Turn on <strong>Developer mode</strong>.</li>
+        <li>Choose <strong>Load unpacked</strong> and select the folder, the one that contains <code>manifest.json</code>.</li>
+      </ol>
+      <p>Keep the folder where it is. The browser runs the extension from it, so moving or deleting it breaks the extension.</p>
+
+      <h3>Updating a downloaded copy</h3>
+      <ol>
+        <li>Export your history first, as a backup.</li>
+        <li>Download and unzip the new version.</li>
+        <li>Replace the files inside your <strong>existing</strong> folder with the new ones. Keep the folder’s name and location the same.</li>
+        <li>On the extensions page, press the reload button on Watch History Saver.</li>
+      </ol>
+      <p>Don’t remove the extension or load it from a new folder. The browser would treat it as a different extension and start with an empty history.</p>
+
+      <h3>Moving to a store version later</h3>
+      <p>If you later switch to a version from a browser store, your history won’t move by itself. Export it from the old copy, install the store version, import the file, then remove the old copy.</p>
+    </div>
+  </section>
+
+  <section id="limits">
+    <h2>Good to know</h2>
+    <div>
+      <ul>
+        <li>The extension doesn’t host, provide or link to videos of its own. It only remembers your place on pages you open yourself.</li>
+        <li>Some players hide their video from extensions, so it can’t save your place there.</li>
+        <li>Live streams and videos shorter than 5 minutes are ignored. You can change the minimum length in Settings.</li>
+        <li>Profiles keep separate histories, but they have no passwords. Anyone using this browser can switch between them.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="whats-new">
+    <h2>What’s new</h2>
+    <div>
+      <h3>1.0.0</h3>
+      <p>The first version. It saves your episode and place, offers to resume, suggests the next episode, and includes optional new episode alerts, profiles, and export and import.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/gowtham5m11/watchhistorysaver">Source code</a> · <a href="https://github.com/gowtham5m11/watchhistorysaver/issues">Report a problem</a></p>
+  <p>Episode information for alerts comes from <a href="https://www.tvmaze.com/">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>.</p>
+</footer>
+</body>
+</html>

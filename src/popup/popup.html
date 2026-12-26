@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Watch History Saver</title>
+  <link rel="stylesheet" href="../ui.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Watch History Saver</h1>
+    <label class="sr" for="profile">Profile</label>
+    <select id="profile"></select>
+    <button type="button" class="text" id="manage" aria-expanded="false" aria-controls="profiles" aria-label="Manage profiles">Manage</button>
+  </header>
+  <section id="profiles" aria-label="Manage profiles" hidden></section>
+  <div id="notices"></div>
+  <main>
+    <section id="current" aria-label="This site"></section>
+    <section aria-labelledby="recent-title">
+      <div class="section-head">
+        <h2 id="recent-title" tabindex="-1">Recent</h2>
+        <a href="../history/history.html" target="_blank">Full history</a>
+      </div>
+      <ul id="recent"></ul>
+      <p id="empty" class="muted" hidden></p>
+    </section>
+  </main>
+  <footer>
+    <div id="pause"></div>
+    <a href="../history/history.html#settings" target="_blank">Settings</a>
+  </footer>
+  <div id="messages" aria-live="polite"></div>
+  <script src="../lib/parse.js"></script>
+  <script src="../ui.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

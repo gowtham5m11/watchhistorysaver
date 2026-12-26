@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Player</title>
+<link rel="stylesheet" href="site.css">
+<body class="embed">
+<video id="video" controls></video>
+<script src="shared.js"></script>
+<script>
+  // Embedded by show.html and movie.html, on another origin when player=cross
+  const video = document.getElementById('video');
+  loadVideo(video, Number(params.get('minutes')) || 10, false);
+  watchEnd(video, (state) => parent.postMessage({ player: state }, '*'));
+  addEventListener('message', (e) => {
+    if (e.source === parent && e.data?.load) loadVideo(video, e.data.load, true);
+  });
+</script>
+</body>
+</html>

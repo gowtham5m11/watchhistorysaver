@@ -1,0 +1,116 @@
+# Publishing a GitHub release builds the zip, attaches it, and submits it to
+# each store whose secrets exist. The first submission to a store is manual.
+#
+# Firefox secrets: AMO_JWT_ISSUER, AMO_JWT_SECRET
+# Chrome secrets:  CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN,
+#                  CWS_PUBLISHER_ID, CWS_ITEM_ID
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches the manifest
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "The release tag does not match manifest version $version" >&2
+            exit 1
+          fi
+          echo "ZIP=dist/watch-history-saver-$version.zip" >> "$GITHUB_ENV"
+
+      - name: Build the zip
+        run: bash package.sh
+
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A name without the version keeps the download buttons working for every release.
+          cp "$ZIP" "$RUNNER_TEMP/watch-history-saver.zip"
+          gh release upload "$TAG" "$RUNNER_TEMP/watch-history-saver.zip" --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Submit to Firefox Add-ons
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$WEB_EXT_API_KEY" ] || [ -z "$WEB_EXT_API_SECRET" ]; then
+            echo "Firefox keys are not set, so this step is skipped."
+            exit 0
+          fi
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/package"
+          # A timeout of 0 submits without waiting for Mozilla's review.
+          npx --yes web-ext@10.10.0 sign --channel=listed --approval-timeout=0 --no-input \
+            --source-dir="$RUNNER_TEMP/package" --artifacts-dir="$RUNNER_TEMP/signed"
+
+      # Runs even if the Firefox step failed, but not if packaging did.
+      - name: Submit to the Chrome Web Store
+        if: ${{ !cancelled() && hashFiles('dist/*.zip') != '' }}
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+        run: |
+          for name in CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN CWS_PUBLISHER_ID CWS_ITEM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "Chrome keys are not all set, so this step is skipped."
+              exit 0
+            fi
+          done
+          python3 - <<'PY'
+          import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+
+          env = os.environ
+          HOST = 'https://chromewebstore.googleapis.com'
+          ITEM = f"v2/publishers/{env['CWS_PUBLISHER_ID']}/items/{env['CWS_ITEM_ID']}"
+
+          def call(url, data=None, headers=None, method='POST'):
+              request = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+              try:
+                  with urllib.request.urlopen(request, timeout=120) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  # Error bodies are not printed, in case they repeat request details.
+                  sys.exit(f'Chrome request failed with status {error.code}')
+
+          token = call('https://oauth2.googleapis.com/token', urllib.parse.urlencode({
+              'client_id': env['CWS_CLIENT_ID'],
+              'client_secret': env['CWS_CLIENT_SECRET'],
+              'refresh_token': env['CWS_REFRESH_TOKEN'],
+              'grant_type': 'refresh_token',
+          }).encode())['access_token']
+          print(f'::add-mask::{token}')
+          auth = {'Authorization': f'Bearer {token}'}
+
+          with open(env['ZIP'], 'rb') as package:
+              body = package.read()
+          state = call(f'{HOST}/upload/{ITEM}:upload', body,
+                       {**auth, 'Content-Type': 'application/zip'}).get('uploadState')
+          for _ in range(30):
+              if state not in ('IN_PROGRESS', 'UPLOAD_IN_PROGRESS'):
+                  break
+              time.sleep(10)
+              state = call(f'{HOST}/{ITEM}:fetchStatus', None, auth, 'GET').get('lastAsyncUploadState')
+          if state != 'SUCCEEDED':
+              sys.exit(f'Chrome upload did not finish: {state}')
+
+          call(f'{HOST}/{ITEM}:publish', b'', auth)
+          print('Submitted to the Chrome Web Store for review.')
+          PY

@@ -1,0 +1,209 @@
+/* Shared by the popup and the history page. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f1f4f3;
+  --text: #17201f;
+  --muted: #53605e;
+  --line: #d9dfdd;
+  --field-line: #7b8886;
+  --accent: #0f766e;
+  --accent-strong: #0b5c56;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --on-danger: #ffffff;
+  --notice: #fcf1d2;
+  --notice-text: #533c00;
+  --message: #1f2a29;
+  --message-text: #ffffff;
+  --message-link: #8fdcd2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141918;
+    --surface: #1e2524;
+    --text: #e7eceb;
+    --muted: #a3b0ad;
+    --line: #313b39;
+    --field-line: #71807d;
+    --accent: #5cc4b8;
+    --accent-strong: #83d8ce;
+    --on-accent: #06211e;
+    --danger: #ff9b8f;
+    --on-danger: #3a0b06;
+    --notice: #382e13;
+    --notice-text: #f4dc9a;
+    --message: #e7eceb;
+    --message-text: #17201f;
+    --message-link: #0b5c56;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.45;
+}
+
+h1, h2, h3, p, ul, fieldset, legend { margin: 0; padding: 0; }
+ul { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+h1, h2, h3 { line-height: 1.25; font-weight: 650; }
+
+.times { font-variant-numeric: tabular-nums; }
+.muted, .hint { color: var(--muted); }
+.wrap { overflow-wrap: anywhere; }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { color: var(--accent-strong); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+button, input, select { font: inherit; color: inherit; }
+
+button {
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  background: var(--bg);
+  cursor: pointer;
+}
+button:hover { background: var(--surface); }
+
+button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+button.danger-fill { border-color: var(--danger); background: var(--danger); color: var(--on-danger); font-weight: 600; }
+
+button.text {
+  min-height: 26px;
+  padding: 2px 4px;
+  margin-inline: -4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 2px;
+}
+button.text:hover { color: var(--accent-strong); text-decoration-color: currentColor; }
+button.text.danger { color: var(--danger); }
+
+input:not([type="checkbox"], [type="radio"], [type="file"]), select {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  background: var(--bg);
+}
+input[aria-invalid="true"] { border-color: var(--danger); }
+input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
+
+/* On/off switch: a checkbox with class "switch" */
+input.switch {
+  appearance: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+input.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--field-line);
+  transition: transform 120ms;
+}
+input.switch:checked { background: var(--accent); border-color: var(--accent); }
+input.switch:checked::after { background: var(--on-accent); transform: translateX(16px); }
+input.switch:focus-visible { border-radius: 10px; }
+
+@media (forced-colors: active) {
+  input.switch { appearance: auto; }
+  input.switch::after { display: none; }
+  .bar { border: 1px solid CanvasText; }
+  .bar span { background: Highlight; forced-color-adjust: none; }
+}
+
+.bar { height: 3px; background: var(--line); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.field label { display: block; margin-bottom: 3px; font-weight: 550; }
+.field .hint { margin-top: 3px; font-size: 0.93em; }
+
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.fields .wide { grid-column: 1 / -1; }
+.details .actions { margin-top: 12px; }
+.form-error { color: var(--danger); }
+.form-error:not(:empty) { margin-top: 10px; }
+
+.confirm p { margin-bottom: 8px; overflow-wrap: anywhere; }
+
+/* Status, errors and Undo */
+#messages {
+  position: fixed;
+  z-index: 10;
+  inset: auto 0 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px;
+  pointer-events: none;
+}
+.message {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: min(100%, 520px);
+  padding: 8px 14px;
+  border-radius: 5px;
+  background: var(--message);
+  color: var(--message-text);
+  pointer-events: auto;
+}
+.message p { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.message button, .message button.text {
+  flex: none;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--message-link);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.message :focus-visible { outline-color: var(--message-link); outline-offset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
