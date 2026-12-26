@@ -12,6 +12,7 @@ globalThis.WHS = globalThis.WHS || {};
   const GUARD_SECONDS = 120; // playback after which a new position may replace a better saved one
   const SETTLE_MS = 20e3; // wait after a page changes episode before its video does
   const META_WAIT_MS = 10e3; // wait for the page to say what is playing
+  const SERVER_SETTLE_MS = 3000;
   const ASK_LIFETIME_MS = 20e3; // content answers within 15 s; past this it never will
   const VERSION = api.runtime.getManifest().version;
   const PAGES = api.runtime.getURL('');
@@ -122,6 +123,17 @@ globalThis.WHS = globalThis.WHS || {};
     }
   }
 
+  // The server picked for what is playing now. A pick counts only once the video has gone on
+  // playing after it, so a server that never worked isn't saved.
+  function usedServer(tab, key, page, now) {
+    const s = tab.server;
+    if (!s) return '';
+    if (s.key ? s.key !== key : s.page !== page) { tab.server = null; return ''; }
+    if ((s.rank === 3 && now - s.at < SERVER_SETTLE_MS) || tab.last.watched < 1) return '';
+    s.key = key;
+    return s.name;
+  }
+
   // One report from a player. Changes state and tab; returns {show, hide, finished}.
   function onVideo(state, tab, msg, c, now) {
     const { settings } = state;
@@ -142,7 +154,7 @@ globalThis.WHS = globalThis.WHS || {};
     const canShow = reason !== 'hide' && reason !== 'ended';
     const page = parse.pageKey(c.url);
     const playing = msg.playing === true && reason !== 'pause' && reason !== 'ended';
-    tab.last = { vid, position, duration, watched, playing, at: now, url: c.url, site: c.site };
+    tab.last = { vid, position, duration, watched, playing, at: now, url: c.url, site: c.site, frame: c.frameId };
     if (tab.ask && now - tab.ask.at > ASK_LIFETIME_MS) settleAsk(state, tab, false, c.site, now);
 
     let v = S.own(tab.vids, vid);
@@ -199,30 +211,54 @@ globalThis.WHS = globalThis.WHS || {};
     const saved = S.savedEpisode(db, meta);
     const risk = S.placeAtRisk(saved, position, finished);
     const early = watched - v.base < GUARD_SECONDS;
-    if (risk === 'finished' && early) return {};
+    const used = settings.rememberServer ? usedServer(tab, key, page, now) : '';
+    // The saved place is protected for now, but which server is in use is still worth knowing.
+    const onlyServer = () => {
+      S.setServer(saved, c.site, used);
+      return lookForServer();
+    };
+    if (risk === 'finished' && early) return onlyServer();
     if (risk === 'ahead' && early && !v.unlocked) {
-      if (v.offered || !canShow || saved.position >= duration - 5) return {};
+      if (v.offered || !canShow || saved.position >= duration - 5) return onlyServer();
       v.offered = true;
       tab.resume = vid;
-      return { show: { kind: 'resume', position: saved.position } };
+      const server = settings.rememberServer && S.siteOf(saved.url) === c.site ? saved.server : undefined;
+      return { show: { kind: 'resume', position: saved.position, server } };
     }
 
-    const id = S.upsert(db, report);
+    const id = S.upsert(db, { ...report, server: used });
     v.unlocked = true; // from here on, going back is the viewer's choice
     // A finished mark gets its own fresh guard, so replays and credits don't undo it.
     if (finished) v.base = watched;
     const justFinished = finished && !v.finished;
     v.finished = finished;
-    return justFinished && meta.type === 'series' && meta.episode !== null
+    const next = justFinished && meta.type === 'series' && meta.episode !== null
       ? { finished: { pid: state.activeProfile, id, meta } } : {};
+    return { ...lookForServer(), ...next };
+
+    // Look for a default server early on, and once more in case its menu was still loading.
+    function lookForServer() {
+      const reads = v.reads || 0;
+      if (!settings.rememberServer || !playing || reads > 1 || watched < [4, 14][reads]) return {};
+      v.reads = reads + 1;
+      return { readServer: true };
+    }
   }
 
-  async function handleVideo(msg, c) {
-    const result = await withTab(c.tabId, (tab) => S.update((state) => (isPaused(state) ? {} : onVideo(state, tab, msg, c, Date.now()))));
+  const wantsServer = (state, site) => !isPaused(state) && state.settings.rememberServer && S.siteState(state.db(), site) === 'yes';
+
+  async function handleVideo(msg, c, sender) {
+    c.frameId = sender.frameId;
+    let server = false;
+    const result = await withTab(c.tabId, (tab) => S.update((state) => {
+      server = wantsServer(state, c.site);
+      return isPaused(state) ? {} : onVideo(state, tab, msg, c, Date.now());
+    }));
+    if (result.readServer) quiet(api.tabs.sendMessage(c.tabId, { t: 'readServer' }));
     if (result.hide) hidePrompts(c.tabId);
     if (result.finished) quiet(saveNext(c.tabId, result.finished));
     if (['pause', 'ended', 'hide'].includes(msg.reason)) quiet(notifyPending());
-    return { show: result.show || null };
+    return { show: result.show || null, server };
   }
 
   // ---------- Next episode ----------
@@ -275,13 +311,38 @@ globalThis.WHS = globalThis.WHS || {};
   const content = {
     async meta(msg, c, sender) {
       if (sender.frameId !== 0) return {};
+      let server = false;
       await withTab(c.tabId, (tab) => S.update((state) => {
         if (isPaused(state)) return;
+        server = wantsServer(state, c.site);
         const url = S.httpUrl(msg.url) || c.url;
         const link = typeof msg.link === 'string' && parse.siteOf(msg.link) === parse.siteOf(url) ? msg.link : null;
         tab.page = { key: parse.pageKey(url), url, meta: S.cleanMeta(msg.meta), link };
       }));
+      return { server };
+    },
+    // The viewer picked a server, or the page shows which one is in use.
+    async server(msg, c, sender) {
+      const name = S.str(msg.name, S.LIMITS.server);
+      await withTab(c.tabId, (tab) => S.update((state) => {
+        if (!name || !wantsServer(state, c.site)) return;
+        // Other frames are adverts and widgets
+        if (sender.frameId !== 0 && sender.frameId !== tab.last?.frame) return;
+        const page = parse.pageKey(c.url);
+        const v = tab.last && S.own(tab.vids, tab.last.vid);
+        const key = v && v.page === page ? v.key : null;
+        const old = tab.server;
+        // What the page shows is only read while it plays, so it counts at once, but never over
+        // a pick. A player's own menu says more than the page around it.
+        const rank = msg.read !== true ? 3 : sender.frameId !== 0 ? 2 : 1;
+        if (old && rank < old.rank && old.page === page && (!old.key || old.key === key)) return;
+        tab.server = { name, page, key, rank, at: Date.now() };
+      }));
       return {};
+    },
+    // A player in a frame asks before its first report, so an early pick isn't missed.
+    async player(msg, c) {
+      return { server: await S.update((state) => wantsServer(state, c.site)) };
     },
     video: handleVideo,
     nextCheck: handleNextCheck,

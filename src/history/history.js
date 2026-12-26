@@ -155,7 +155,7 @@
         el('div', {},
           el('h2', {}, ui.link(entry.title, entry.url, { key: `open:${entry.id}` }),
             entry.year && el('span', { class: 'year' }, ` ${entry.year}`)),
-          el('p', { class: 'times' }, [ui.epLabel(entry), ui.progressText(ep)].filter(Boolean).join(', ')),
+          el('p', { class: 'times' }, [ui.epLabel(entry), ui.progressText(ep), ui.serverText(ep, state.settings)].filter(Boolean).join(', ')),
           el('p', { class: 'muted about' }, [entry.site, ui.ago(ui.lastWatched(entry)), entry.hidden && 'Hidden'].filter(Boolean).join(', ')),
           next && el('p', { class: 'times' },
             ui.link(`Up next: ${WHS.parse.fmtEp({ type: 'series', ...next })}`, next.url, { key: `next:${entry.id}` })),
@@ -193,7 +193,7 @@
       .sort((a, b) => (a.season ?? 1) - (b.season ?? 1) || (a.episode ?? 0) - (b.episode ?? 0));
     return el('ul', { class: 'episodes', 'aria-label': `Episodes of ${entry.title}` }, list.map((ep) => el('li', { class: 'times' },
       ui.link(WHS.parse.fmtEp({ type: 'series', ...ep }) || 'Episode not known', ep.url),
-      el('span', {}, ui.progressText(ep)),
+      el('span', {}, [ui.progressText(ep), ui.serverText(ep, state.settings)].filter(Boolean).join(', ')),
       el('span', { class: 'muted' }, ui.ago(ep.updatedAt)))));
   }
 
@@ -280,6 +280,7 @@
     for (const [id, name] of [['min-minutes', 'minMinutes'], ['ask-minutes', 'askAfterMinutes']]) {
       if (document.activeElement !== $(id)) $(id).value = s[name];
     }
+    $('remember-server').checked = s.rememberServer;
     $('update-notifs').checked = s.updateNotifs;
     $('release-check').checked = s.releaseCheck;
     if ($('auto-confirm').hidden) $('auto-delete').value = String(s.autoDeleteMonths || 0);
@@ -297,6 +298,7 @@
       await saveSettings({ [name]: value });
     });
   }
+  ui.onAct($('remember-server'), 'change', () => saveSettings({ rememberServer: $('remember-server').checked }));
   ui.onAct($('update-notifs'), 'change', () => saveSettings({ updateNotifs: $('update-notifs').checked }));
   ui.onAct($('release-check'), 'change', () => saveSettings({ releaseCheck: $('release-check').checked }));
 

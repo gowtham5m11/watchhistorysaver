@@ -14,7 +14,7 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["src/lib/parse.js", "src/lib/next.js", "src/content.js"],
+      "js": ["src/lib/parse.js", "src/lib/next.js", "src/lib/server.js", "src/content.js"],
       "all_frames": true,
       "match_about_blank": true,
       "run_at": "document_idle"

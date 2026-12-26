@@ -68,9 +68,16 @@
     nextTimer: 0,
   });
 
+  let askedServer = false;
   function stateOf(el) {
     let st = states.get(el);
-    if (!st) states.set(el, (st = newState(el)));
+    if (!st) {
+      states.set(el, (st = newState(el)));
+      if (!isTop && !askedServer) {
+        askedServer = true;
+        send({ t: 'player' }).then((reply) => { if (reply) watchServers(reply.server); });
+      }
+    }
     return st;
   }
 
@@ -133,7 +140,10 @@
       duration: el.duration,
       playing: isPlaying(el),
       watched: st.watched,
-    }).then((reply) => { if (reply?.show) present(reply.show, st); });
+    }).then((reply) => {
+      if (reply) watchServers(reply.server);
+      if (reply?.show) present(reply.show, st);
+    });
   }
 
   const hasStarted = (st) => st.early.length < 3;
@@ -443,6 +453,7 @@
       openPrompt({
         kind: 'resume',
         text: `Resume from ${WHS.parse.fmtTime(show.position)}?`,
+        small: show.server ? `Last time: ${show.server}` : '',
         buttons: [
           { label: 'Resume', main: true, run: () => resume(st, show.position) },
           { label: 'Start over', run: () => restart(st) },
@@ -498,6 +509,27 @@
     });
   }
 
+  // ---------- servers: only while "Remember the server I used" is on ----------
+
+  let serverWatch = null;
+
+  const sendServer = (name, read = false) => { if (name) send({ t: 'server', name, read }); };
+
+  function watchServers(wanted) {
+    if (!wanted === !serverWatch) return;
+    serverWatch?.abort();
+    serverWatch = null;
+    if (!wanted || life.signal.aborted) return;
+    serverWatch = new AbortController();
+    const signal = AbortSignal.any([serverWatch.signal, life.signal]);
+    const onPick = (e) => {
+      if (!e.isTrusted) return;
+      try { sendServer(WHS.server.fromEvent(e)); } catch { /* an odd page: leave it unknown */ }
+    };
+    // pointerup too, because some menus close before a click arrives
+    for (const type of ['pointerup', 'click', 'change']) window.addEventListener(type, onPick, { capture: true, passive: true, signal });
+  }
+
   // ---------- page details (top frame only) ----------
 
   let titleWatcher = null;
@@ -545,7 +577,7 @@
     const key = JSON.stringify([lastUrl, meta, link]);
     if (key === lastMeta) return;
     lastMeta = key;
-    send({ t: 'meta', url: lastUrl, meta, link });
+    send({ t: 'meta', url: lastUrl, meta, link }).then((reply) => { if (reply) watchServers(reply.server); });
   }
 
   function checkMetaSoon(ms = 300) {
@@ -557,6 +589,7 @@
     checkMeta();
     later(1500, checkMeta);
     later(4000, checkMeta);
+    later(10000, checkMeta);
     on(window, 'popstate', () => checkMetaSoon());
     on(window, 'hashchange', () => checkMetaSoon());
     on(window, 'pageshow', (e) => {
@@ -575,7 +608,10 @@
     }
     // pushState gives no event that an extension script can see
     const checkUrl = () => {
-      if (!document.hidden && (location.href !== lastUrl || frameUrls() !== lastFrames)) checkMetaSoon();
+      if (!document.hidden && (location.href !== lastUrl || frameUrls() !== lastFrames)) {
+        checkMetaSoon();
+        for (const ms of [2000, 5000]) later(ms, checkMeta); // headings often fill in later
+      }
       later(1500, checkUrl);
     };
     later(1500, checkUrl);
@@ -597,6 +633,8 @@
       count(current);
       report(current, 'tick');
       sendResponse({ ok: true });
+    } else if (message?.t === 'readServer' && serverWatch) {
+      try { sendServer(WHS.server.selected(document), true); } catch { /* an odd page: leave it unknown */ }
     } else if (message?.t === 'hidePrompt') {
       if (current) current.resumeShown = false; // if the background offers it again, it means it
       closePrompt();

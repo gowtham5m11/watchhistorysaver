@@ -380,14 +380,17 @@
   const SERIES_PATH = /\/(?:tv|tv-?shows?|series|shows?|episodes?|seasons?)(?:[/-]|$)/i;
   const USELESS = new Set(['', 'watch', 'player', 'video player', 'video', 'home', 'loading', 'untitled', 'index', 'embed']);
 
-  function fromParts({ url = '', title = '', ogTitle = '', siteName = '', jsonld = [], activeEpisodeText = '', playerEpisodeText = '' } = {}) {
+  function fromParts({ url = '', title = '', ogTitle = '', siteName = '', jsonld = [], activeEpisodeText = '', playerEpisodeText = '', heading = '' } = {}) {
     const u = parseUrl(url);
     let path = u ? u.pathname + (isRouteHash(u.hash) ? u.hash : '') : '';
     try { path = decodeURIComponent(path); } catch { /* malformed escapes: use as is */ }
     const ctx = { sites: siteNames(url, siteName), slug: ` ${path ? normTitle(path) : ''} ` };
     const usable = (name) => {
       const norm = normTitle(name || '');
-      return !USELESS.has(norm) && !ctx.sites.has(squash(name)) && !(norm.includes(' ') && isFiller(norm));
+      const joined = squash(name);
+      // "StreamBox Player" says no more than "StreamBox"
+      const justSite = [...ctx.sites].some((site) => site && joined.startsWith(site) && USELESS.has(joined.slice(site.length)));
+      return !USELESS.has(norm) && !justSite && !(norm.includes(' ') && isFiller(norm));
     };
 
     let fromUrl = urlEpisode(url);
@@ -426,7 +429,12 @@
       // og:title often has just the show where the page title adds the episode's name
       if (isSeries && usable(short) && normTitle(name).startsWith(normTitle(short) + ' ')) name = short;
     }
-    if (!usable(name)) name = slugTitle(u, ctx);
+    if (!usable(name)) {
+      const h = readTitle(heading, ctx, moviePage);
+      const slug = slugTitle(u, ctx);
+      // A heading that names an episode may hold only the episode's own title
+      name = (h?.episode == null ? [h?.name, slug] : [slug, h.name]).find(usable) || '';
+    }
     if (!name) name = page?.name || og?.name || siteOf(url);
 
     return {
@@ -499,6 +507,12 @@
     return found.size === 1 ? [...found][0] : '';
   }
 
+  // The page's one main heading, for sites whose tab title is the same on every page
+  function mainHeading(doc) {
+    const found = [...doc.querySelectorAll('h1')].map((h) => tidy(h.textContent)).filter((t) => t && t.length <= 150);
+    return new Set(found).size === 1 ? found[0] : '';
+  }
+
   function readPage(doc, loc) {
     const metaTag = (name) => doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content') || '';
     const jsonld = [];
@@ -514,6 +528,7 @@
       jsonld,
       activeEpisodeText: activeEpisode(doc),
       playerEpisodeText: playerEpisode(doc),
+      heading: mainHeading(doc),
     });
   }
 

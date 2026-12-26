@@ -6,12 +6,12 @@ globalThis.WHS = globalThis.WHS || {};
 
   const DEFAULT_SETTINGS = {
     minMinutes: 5, askAfterMinutes: 5, updateNotifs: true, releaseCheck: true,
-    episodeAlerts: false, autoDeleteMonths: 0,
+    episodeAlerts: false, autoDeleteMonths: 0, rememberServer: false,
   };
   const FINISHED_AT = 0.95;
   const MIN_PLACE = 30; // a saved position below this isn't worth protecting
   const NEAR = 10; // being this close to the saved position counts as being there
-  const LIMITS = { title: 300, name: 40, url: 4096, profiles: 50, items: 20000 };
+  const LIMITS = { title: 300, name: 40, server: 40, url: 4096, profiles: 50, items: 20000 };
   const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
   const EP_KEY = /^(movie|s\d{1,4}e\d{1,5})$/;
 
@@ -88,6 +88,8 @@ globalThis.WHS = globalThis.WHS || {};
           position: seconds(ep.position), duration: seconds(ep.duration),
           finished: ep.finished === true, url: httpUrl(ep.url), updatedAt: time(ep.updatedAt, now),
         };
+        const server = str(ep.server, LIMITS.server);
+        if (server) episodes[key].server = server;
       }
     }
     const url = httpUrl(raw.url);
@@ -112,7 +114,7 @@ globalThis.WHS = globalThis.WHS || {};
       const n = own(patch, key);
       if (typeof n === 'number' && n >= 0 && n <= 600) out[key] = n;
     }
-    for (const key of ['updateNotifs', 'releaseCheck', 'episodeAlerts']) {
+    for (const key of ['updateNotifs', 'releaseCheck', 'episodeAlerts', 'rememberServer']) {
       if (typeof own(patch, key) === 'boolean') out[key] = patch[key];
     }
     const months = int(own(patch, 'autoDeleteMonths'), 0, 120);
@@ -149,6 +151,12 @@ globalThis.WHS = globalThis.WHS || {};
   }
 
   // Would saving `position` lose a finished mark or a place further on?
+  // Notes the server without touching the saved place. Its name means nothing on another site.
+  function setServer(saved, site, server) {
+    const name = str(server, LIMITS.server);
+    if (saved && name && siteOf(saved.url) === site) saved.server = name;
+  }
+
   function placeAtRisk(saved, position, finished) {
     if (!saved || finished) return null;
     if (saved.finished) return 'finished';
@@ -162,7 +170,7 @@ globalThis.WHS = globalThis.WHS || {};
     };
   }
 
-  function upsert(data, { meta, url, site, position, duration, finished, at }) {
+  function upsert(data, { meta, url, site, position, duration, finished, at, server }) {
     const id = findId(data, meta) || makeId(meta);
     const entry = own(data.entries, id) || newEntry(meta, id, at);
     const key = epKey(meta);
@@ -180,6 +188,10 @@ globalThis.WHS = globalThis.WHS || {};
       season: meta.season, episode: meta.episode, position, duration, finished,
       url: url || (old && old.url) || '', updatedAt: at,
     };
+    // A server's name means nothing on another site.
+    const sameSite = old && (!url || siteOf(old.url) === siteOf(url));
+    const used = str(server, LIMITS.server) || (sameSite && old.server);
+    if (used) entry.episodes[key].server = used;
     // Once the episode is known, drop the place saved for the same page while it wasn't.
     const unknown = own(entry.episodes, 's0e0');
     if (unknown && key !== 's0e0' && url && P().pageKey(url).startsWith(P().pageKey(unknown.url) || '\n')) delete entry.episodes.s0e0;
@@ -294,7 +306,7 @@ globalThis.WHS = globalThis.WHS || {};
     }
     const there = savedEpisode(data, meta);
     const best = there ? further(there, ep) : ep;
-    const id = upsert(data, { meta, url, site, position: best.position, duration: best.duration, finished: best.finished, at: now });
+    const id = upsert(data, { meta, url, site, position: best.position, duration: best.duration, finished: best.finished, at: now, server: best.server });
     if (!left) data.entries[id].hidden = data.entries[id].hidden || source.hidden;
   }
 
@@ -571,8 +583,6 @@ globalThis.WHS = globalThis.WHS || {};
   const PLAIN = ['settings', 'profiles', 'activeProfile', 'pause', 'update', 'notified', 'lastRun', 'welcomed'];
 
   function openState(raw) {
-    // Text copies, because state shares objects with raw and changes them in place.
-    const before = Object.fromEntries(PLAIN.map((key) => [key, JSON.stringify(raw[key])]));
     const state = {
       settings: { ...DEFAULT_SETTINGS, ...cleanSettings(raw.settings) },
       profiles: Array.isArray(raw.profiles) && raw.profiles.length ? raw.profiles : [{ id: 'default', name: 'Me', createdAt: Date.now() }],
@@ -584,10 +594,17 @@ globalThis.WHS = globalThis.WHS || {};
       welcomed: raw.welcomed === true,
     };
     if (!state.profiles.some((p) => p.id === state.activeProfile)) state.activeProfile = state.profiles[0].id;
+    // Text copies, because state shares objects with raw and changes them in place. Taken after
+    // filling in defaults: the browser returns keys in its own order, which would look like a change.
+    const textOf = (key, value) => (raw[key] === undefined ? undefined : JSON.stringify(value));
+    const before = Object.fromEntries(PLAIN.map((key) => [key, textOf(key, state[key])]));
     const opened = {};
     const removed = new Set();
     state.db = (id = state.activeProfile) => {
-      if (!opened[id]) opened[id] = { before: JSON.stringify(raw[`data:${id}`]), data: { ...emptyData(), ...raw[`data:${id}`] } };
+      if (!opened[id]) {
+        const data = { ...emptyData(), ...raw[`data:${id}`] };
+        opened[id] = { before: textOf(`data:${id}`, data), data };
+      }
       return opened[id].data;
     };
     state.dropDb = (id) => { delete opened[id]; removed.add(`data:${id}`); };
@@ -628,7 +645,7 @@ globalThis.WHS = globalThis.WHS || {};
     DEFAULT_SETTINGS, LIMITS,
     // pure
     own, str, seconds, httpUrl, siteOf, cleanMeta, cleanNext, cleanShow, cleanEntry, cleanSettings, cleanData, cleanSite,
-    emptyData, norm, makeId, playKey, findId, savedEpisode, placeAtRisk, isFinished, upsert, manualAdd, list, lastWatched,
+    emptyData, norm, makeId, playKey, findId, savedEpisode, setServer, placeAtRisk, isFinished, upsert, manualAdd, list, lastWatched,
     removeEntry, restoreEntry, mergeEntries, resolveMeta, correctPage, editEntry,
     siteState, setSiteState, movePreview, moveSite, expiredIds, autoDelete, mergeData, exportAll, importAll, openState,
     // storage

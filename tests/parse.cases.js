@@ -38,6 +38,10 @@
 
   // [description, parts, expected Meta]
   const cases = [
+    ['tab title is only the site and "player"', page('/watch/tv/94605?season=1&episode=1', 'StreamBox Player', { heading: 'Harbor Lights' }), series('Harbor Lights', 1, 1)],
+    ['same for a movie', page('/watch/movie/12', 'StreamBox Player', { heading: 'Paper Moons' }), movie('Paper Moons')],
+    ['a good tab title beats the heading', page('/watch/tv/1?season=1&episode=2', 'Harbor Lights', { heading: 'Something Else' }), series('Harbor Lights', 1, 2)],
+    ['heading with only an episode name loses to the address', page('/tv/harbor-lights/season-1/episode-2', 'StreamBox', { heading: 'Episode 2: The Pier' }), series('Harbor Lights', 1, 2)],
     // JSON-LD
     ['JSON-LD episode', page('/w/991', 'The Letter', { jsonld: [episodeLd] }), series('Harbor Lights', 2, 5, 2021)],
     ['JSON-LD in @graph', page('/w/991', 'x', { jsonld: [{ '@graph': [{ '@type': 'WebPage' }, episodeLd] }] }), series('Harbor Lights', 2, 5, 2021)],

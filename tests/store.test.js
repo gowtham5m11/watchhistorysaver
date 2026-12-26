@@ -491,9 +491,44 @@ async function backgroundTests() {
   eq('export can be imported', await ui('import', { data }), { ok: true, added: 0, updated: 0 });
 }
 
+function serverTests() {
+  const S = WHS.store;
+  const db = S.emptyData();
+  const report = (extra) => ({
+    meta: { type: 'series', title: 'Harbor Lights', year: null, season: 1, episode: 1 },
+    url: 'https://one.test/s1e1', site: 'one.test', position: 100, duration: 2000, finished: false, at: 1000, ...extra,
+  });
+  const ep = (id, key = 's1e1') => db.entries[id].episodes[key];
+  const id = S.upsert(db, report());
+  eq('no server field unless one is known', 'server' in ep(id), false);
+  S.upsert(db, report({ server: 'Miami' }));
+  S.upsert(db, report({ server: '', at: 2000 }));
+  eq('server is kept while unknown', ep(id).server, 'Miami');
+  S.upsert(db, report({ meta: { ...report().meta, episode: 2 }, url: 'https://one.test/s1e2', server: 'Boise', at: 3000 }));
+  eq('episodes keep their own servers', [ep(id).server, ep(id, 's1e2').server], ['Miami', 'Boise']);
+  S.upsert(db, report({ url: 'https://two.test/s1e1', site: 'two.test', at: 4000 }));
+  eq('server is dropped on another site', 'server' in ep(id), false);
+  S.upsert(db, report({ url: 'https://two.test/s1e1', site: 'two.test', at: 5000, server: 'x'.repeat(500) }));
+  eq('server name is cut to 40 characters', ep(id).server.length, 40);
+  const kept = ep(id);
+  S.setServer(kept, 'two.test', 'Reno');
+  S.setServer(kept, 'one.test', 'Boise');
+  S.setServer(kept, 'two.test', '');
+  S.setServer(null, 'two.test', 'Boise');
+  eq('server alone can change, only on its own site', [kept.server, kept.position], ['Reno', 100]);
+  const raw = { settings: { rememberServer: true, askAfterMinutes: 5 }, 'data:default': { sites: {}, entries: {} }, profiles: [{ id: 'default', name: 'Me' }] };
+  const opened = S.openState(raw);
+  opened.db();
+  eq('looking is not a change', ['settings', 'data:default', 'profiles'].filter((k) => k in opened.changes().set), []);
+  opened.settings.rememberServer = false;
+  eq('a change is a change', opened.changes().set.settings.rememberServer, false);
+  eq('setting is off by default', S.DEFAULT_SETTINGS.rememberServer, false);
+}
+
 (async () => {
   try {
     pureTests();
+    serverTests();
     for (const file of ['src/config.js', 'src/lib/episodes.js', 'src/background.js']) load(file);
     await backgroundTests();
   } catch (e) {

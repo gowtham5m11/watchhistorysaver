@@ -305,7 +305,7 @@
         { class: 'remove', title: 'Delete', 'aria-label': `Delete ${entry.title}`, key: `delete:${entry.id}` }),
       el('div', {},
         el('div', { class: 'where' },
-          el('span', { class: 'times' }, [ui.epLabel(entry), ui.progressText(ep)].filter(Boolean).join(', ')),
+          el('span', { class: 'times' }, [ui.epLabel(entry), ui.progressText(ep), ui.serverText(ep, state?.settings)].filter(Boolean).join(', ')),
           el('span', { class: 'muted', title: entry.site }, entry.site || '')),
         next && el('div', { class: 'times' }, ui.link(nextLabel, next.url, { key: `next:${entry.id}` })),
         ui.progressBar(ep)));

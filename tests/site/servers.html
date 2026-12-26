@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Harbor Lights Season 1 Episode 1</title>
+<link rel="stylesheet" href="site.css">
+<body>
+<!-- e: episode. menu: list | select. shell=1 copies a site that names the show only in a heading.
+     frame=1 puts the player and its menu in another origin. "Broken" never plays. -->
+<div id="stage"></div>
+<script src="shared.js"></script>
+<script>
+  const e = params.get('e') || 1;
+  document.title = `Harbor Lights Season 1 Episode ${e}`;
+  const stage = document.getElementById('stage');
+  if (params.get('shell')) { // same tab title everywhere, a heading that arrives late, and its own menu
+    document.title = 'Localhost Player';
+    const label = document.createElement('label');
+    label.innerHTML = 'Server <select aria-label="Server"><option>Alpha · 4K</option></select>';
+    stage.before(label);
+    setTimeout(() => {
+      const h = document.createElement('h1');
+      h.textContent = 'Harbor Lights';
+      stage.after(h);
+    }, 3000);
+  }
+  if (params.get('frame')) {
+    const frame = document.createElement('iframe');
+    frame.style = 'width: 800px; height: 620px';
+    frame.allow = 'autoplay; fullscreen';
+    frame.src = `http://127.0.0.1:${Number(location.port) + 1}/servers.html?e=${e}`;
+    stage.append(frame);
+  } else {
+    const names = ['Miami', 'Boise', 'Broken'];
+    const video = document.createElement('video');
+    video.controls = true;
+    stage.append(video);
+    const use = (name) => {
+      if (name === 'Broken') { video.removeAttribute('src'); video.load(); } else loadVideo(video, 10, true);
+    };
+    const menu = document.createElement('div');
+    if (params.get('menu') === 'select') {
+      menu.innerHTML = `<label for="s">Server</label> <select id="s">${names.map((n) => `<option>${n}</option>`)}</select>`;
+      menu.querySelector('select').onchange = (ev) => use(ev.target.value);
+    } else {
+      menu.innerHTML = `<p>Server</p><div>${names.map((n, i) => `<button class="${i ? 'plain' : 'lit'}" id="${n}">${n}</button>`).join('')}</div>`;
+      for (const b of menu.querySelectorAll('button')) {
+        b.onclick = () => { for (const o of menu.querySelectorAll('button')) o.className = o === b ? 'lit' : 'plain'; use(b.id); };
+      }
+    }
+    stage.append(menu);
+    loadVideo(video, 10, false);
+  }
+</script>

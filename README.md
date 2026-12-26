@@ -10,6 +10,7 @@ It doesn't host or provide videos. It works on pages you open yourself.
 
 - **Saves your place:** the season, episode and exact time in a series, or the time in a movie.
 - **Helps you resume:** offers **Resume from 42:10** or **Start over** when you come back.
+- **Remembers the server:** optionally saves which server you used for each episode, and shows it when you return.
 - **Suggests the next episode:** only when the site doesn't offer one itself.
 - **Keeps a history:** search, edit, hide or delete titles, or add one yourself.
 - **Separates people:** each profile on a shared browser has its own list.

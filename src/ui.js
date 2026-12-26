@@ -126,6 +126,8 @@
     return ep.duration > 0 ? `${at} / ${WHS.parse.fmtTime(ep.duration)}` : `Stopped at ${at}`;
   }
 
+  const serverText = (ep, settings) => (settings?.rememberServer && ep?.server) || '';
+
   function currentEpisode(entry) {
     const all = entry.episodes || {};
     return all[WHS.parse.epKey(entry)]
@@ -329,7 +331,7 @@
 
   WHS.ui = {
     api, send, onDataChange, el, button, onAct, webUrl, link, fillSelect, progressBar, keepFocus,
-    progressText, currentEpisode, lastWatched, epLabel, count, ago, parseTime,
+    progressText, serverText, currentEpisode, lastWatched, epLabel, count, ago, parseTime,
     showStatus, showError, deleteWithUndo, clearUndo, confirmBox, field, detailsForm,
   };
 })();
