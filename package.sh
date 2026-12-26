@@ -14,5 +14,5 @@ fi
 mkdir -p dist
 out="dist/watch-history-saver-$version.zip"
 rm -f "$out"
-zip -q -r -X "$out" manifest.json src docs icons -x '*.DS_Store' '*/.*' 'docs/feedback.*'
+zip -q -r -X "$out" manifest.json LICENSE src docs icons -x '*.DS_Store' '*/.*' 'docs/feedback.*'
 echo "$out"

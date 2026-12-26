@@ -4,9 +4,29 @@ A browser extension that remembers which episode you reached and where you stopp
 
 [![Download for Chrome, Brave and Arc](.github/download.svg)](https://github.com/gowtham5m11/watchhistorysaver/releases/latest/download/watch-history-saver.zip)
 
-[Website](https://gowtham5m11.github.io/watchhistorysaver/) · [Send feedback](https://gowtham5m11.github.io/watchhistorysaver/feedback.html), no account needed
+[Website](https://gowtham5m11.github.io/watchhistorysaver/) · [Send feedback](https://gowtham5m11.github.io/watchhistorysaver/feedback.html), no account needed · [What's new](CHANGELOG.md)
 
 It doesn't host or provide videos. It works on pages you open yourself.
+
+## Access and tracking
+
+**It needs access to all sites.** Your browser describes this as permission to "read and change all your data on all websites". That is broad, so here is why it's needed and how it's used:
+
+- **Why all sites:** it can't know in advance which sites you watch on, and it has to be on a page to notice that a video is playing. Many sites also load their player from a different address.
+- **What it reads:** the page's address and title, episode details, links to the next episode, and the state of any video. It reads the site's server names only if you turn on **Remember the server I used**.
+- **What it changes:** it shows its own prompts on the page. It moves or plays the video, or opens the next episode, only when you choose that in a prompt.
+
+**It saves what you watch only after you say yes on that site.**
+
+| On a site | What happens |
+|---|---|
+| **Before you answer** | It reads the page's address and title, the episode, and the video's time. It holds this temporarily, and it's gone when you close the tab or browser. |
+| **You say yes** | It saves the title, season and episode, your place, when you watched, and the page's address. |
+| **You say no** | Nothing is added to your history. It asks once more, then keeps only your answer so that it doesn't ask again. |
+
+- What it saves stays in your browser, and we never receive it. The one exception is optional: new episode alerts send the titles of your series to TVmaze.
+- It doesn't keep a list of the other pages you visit, or record passwords, messages or what you type.
+- To stop on a site, click the extension's icon and turn off **Track this site**. You can also pause it everywhere.
 
 ## What it does
 
@@ -48,8 +68,7 @@ To see your list or change your answer for a site, click the extension's icon. I
 
 ## Privacy
 
-- Your history stays in your browser. There is no sync, analytics or advertising.
-- It needs access to all sites so that it can notice a playing video before asking about that site.
+- There is no account, sync, analytics or advertising.
 - It doesn't run in private windows.
 - If you turn on new episode alerts, the titles of your series are sent to [TVmaze](https://www.tvmaze.com/), which provides the episode data.
 - Copies installed by hand check GitHub once a day for a new version. You can turn this off.
@@ -63,3 +82,9 @@ Read the full [privacy policy](docs/privacy.html).
 - Some players can't be tracked.
 - Live streams and videos under 5 minutes are ignored. You can change the minimum in Settings.
 - Profiles and hidden titles aren't password protected.
+
+## License
+
+Copyright (C) 2026 gowtham5m11
+
+Watch History Saver is free software under the [GNU General Public License, version 3](LICENSE). You can use, study, change and share it. If you share it, changed or not, you must do so under the same license and make the source code available. It comes with no warranty.

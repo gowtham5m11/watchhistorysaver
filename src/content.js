@@ -306,7 +306,7 @@
   }
 
   // buttons: [{label, main, run}], onEscape: same as pressing "no"
-  function openPrompt({ kind, text, small, buttons, onEscape, seconds, onTimeout }) {
+  function openPrompt({ kind, text, detail, small, buttons, onEscape, seconds, onTimeout }) {
     closePrompt();
     const host = document.createElement('whs-prompt');
     const root = host.attachShadow({ mode: 'closed' });
@@ -324,6 +324,7 @@
       return el;
     };
     add(card, 'div', 'text', text);
+    if (detail) add(card, 'div', 'small', detail);
     if (small) add(card, 'div', 'small', small);
     const row = add(card, 'div', 'row');
     const targets = [];
@@ -442,6 +443,7 @@
       openPrompt({
         kind: 'ask',
         text: 'Save your place on this site?',
+        detail: 'Keeps the title, episode, time and page link in this browser.',
         small: show.profile ? `Saving to: ${show.profile}` : '',
         buttons: [{ label: 'Yes', main: true, run: () => answer(true) }, { label: 'No', run: () => answer(false) }],
         onEscape: () => answer(false),

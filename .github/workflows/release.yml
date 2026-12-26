@@ -44,6 +44,28 @@ jobs:
           cp "$ZIP" "$RUNNER_TEMP/watch-history-saver.zip"
           gh release upload "$TAG" "$RUNNER_TEMP/watch-history-saver.zip" --clobber --repo "$GITHUB_REPOSITORY"
 
+      # Fills in every release that has no notes yet, and leaves written notes alone.
+      - name: Add the notes from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          repo = ['--repo', os.environ['GITHUB_REPOSITORY']]
+          parts = re.split(r'^## (\S+)\n', open('CHANGELOG.md', encoding='utf-8').read(), flags=re.M)[1:]
+          for version, notes in zip(parts[::2], parts[1::2]):
+              tag = 'v' + version
+              found = subprocess.run(['gh', 'release', 'view', tag, *repo, '--json', 'body', '--jq', '.body'],
+                                     capture_output=True, text=True)
+              if found.returncode == 0 and not found.stdout.strip():
+                  subprocess.run(['gh', 'release', 'edit', tag, *repo, '--notes-file', '-'],
+                                 input=notes.strip(), text=True, check=True)
+                  print('Added notes to', tag)
+          if os.environ['TAG'] not in ['v' + version for version in parts[::2]]:
+              print('::warning::CHANGELOG.md has no notes for ' + os.environ['TAG'])
+          PY
+
       - name: Submit to Firefox Add-ons
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
