@@ -5,6 +5,7 @@
   WHS.contentLoaded = true;
 
   const api = globalThis.browser ?? globalThis.chrome;
+  const DOC = Math.random().toString(36).slice(2) + Date.now().toString(36); // names this page or frame
   const isTop = window.top === window;
 
   // ---------- lifetime: everything stops together if the extension is updated ----------
@@ -134,6 +135,7 @@
     if (isTop) checkMeta(); // the label over the video may have changed; must go out first
     send({
       t: 'video',
+      doc: DOC,
       reason,
       vid: st.vid,
       position: el.ended ? el.duration : el.currentTime,
@@ -142,7 +144,8 @@
       watched: st.watched,
     }).then((reply) => {
       if (reply) watchServers(reply.server);
-      if (reply?.show) present(reply.show, st);
+      if (reply?.show?.kind === 'ask') askAbout(reply.show, st.el);
+      else if (reply?.show) present(reply.show, st);
     });
   }
 
@@ -210,7 +213,9 @@
   };
 
   const listened = new WeakSet();
+  const roots = new Set(); // where to look for players
   function listenTo(root) {
+    roots.add(root);
     if (listened.has(root)) return;
     listened.add(root);
     for (const type of Object.keys(MEDIA)) {
@@ -233,6 +238,43 @@
   let shadowTimer = 0;
   function findShadowRootsSoon() {
     if (!shadowTimer) shadowTimer = later(1500, () => { shadowTimer = 0; findShadowRoots(); });
+  }
+
+  // ---------- asking about a site as soon as its player appears ----------
+
+  const MIN_PLAYER = { width: 320, height: 180 }; // smaller ones are previews and adverts
+  let firstSeen = 0;
+  let lastSeen = '';
+
+  function findPlayer() {
+    for (const root of roots) {
+      if (root !== document && !root.host?.isConnected) { roots.delete(root); continue; }
+      for (const el of root.querySelectorAll('video')) {
+        const r = el.getBoundingClientRect();
+        // Looping videos are decoration, and an endless one is a live stream
+        if (!el.loop && el.duration !== Infinity && r.width >= MIN_PLAYER.width && r.height >= MIN_PLAYER.height
+          && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }))) return el;
+      }
+    }
+    return null;
+  }
+
+  async function lookForPlayer() {
+    const el = document.hidden ? null : findPlayer();
+    if (el) {
+      firstSeen ||= performance.now();
+      const duration = el.duration > 0 ? el.duration : 0;
+      const now = `${el.currentSrc} ${duration}`;
+      // Give the length a moment to load, so a short clip isn't asked about
+      if (now !== lastSeen && (duration || performance.now() - firstSeen > 2500)) {
+        lastSeen = now;
+        const reply = await send({ t: 'seen', doc: DOC, duration });
+        if (reply?.done) return;
+        if (reply?.show) { askAbout(reply.show, el); return; }
+        if (reply?.wait) lastSeen = '';
+      }
+    }
+    later(1000, lookForPlayer);
   }
 
   // ---------- next episode ----------
@@ -306,7 +348,7 @@
   }
 
   // buttons: [{label, main, run}], onEscape: same as pressing "no"
-  function openPrompt({ kind, text, detail, small, buttons, onEscape, seconds, onTimeout }) {
+  function openPrompt({ kind, over, text, detail, small, buttons, onEscape, seconds, onTimeout }) {
     closePrompt();
     const host = document.createElement('whs-prompt');
     const root = host.attachShadow({ mode: 'closed' });
@@ -353,7 +395,7 @@
       });
     }
 
-    prompt = { kind, host, card, targets, secondsLeft: seconds ?? Infinity, onTimeout, timer: 0 };
+    prompt = { kind, over, host, card, targets, secondsLeft: seconds ?? Infinity, onTimeout, timer: 0 };
     place(true);
     document.addEventListener('fullscreenchange', onFullscreen);
     for (const type of COVERED_EVENTS) window.addEventListener(type, onCoveredEvent, true);
@@ -412,7 +454,7 @@
       try { host.showPopover(); } catch { /* fixed position is enough outside fullscreen */ }
     }
 
-    const el = current?.el;
+    const el = prompt.over?.isConnected ? prompt.over : current?.el;
     const r = el?.isConnected && el.getBoundingClientRect();
     const box = r && r.width > 0 ? r : { left: 0, top: 0, width: innerWidth };
     const width = Math.max(180, Math.min(320, box.width - 32, innerWidth - 16));
@@ -434,23 +476,31 @@
     return onTop || !full || full.contains(host);
   }
 
+  function askAbout(show, el) {
+    if (life.signal.aborted || prompt?.kind === 'ask') return;
+    const answer = (choice) => () => send({ t: 'answer', choice });
+    openPrompt({
+      kind: 'ask',
+      over: el,
+      text: 'Save your place on this site?',
+      detail: 'Keeps the title, episode, time and page link in this browser.',
+      small: show.profile ? `Saving to: ${show.profile}` : '',
+      buttons: [
+        { label: 'Yes', main: true, run: answer('yes') },
+        { label: 'No', run: answer('no') },
+        { label: 'Don\'t ask again', run: answer('never') },
+      ],
+      onEscape: answer('no'),
+      seconds: 15,
+      onTimeout: answer('no'),
+    });
+  }
+
   function present(show, st) {
     if (life.signal.aborted || st !== current || states.get(st.el) !== st) return;
     if (prompt?.kind === show.kind || prompt?.kind === 'ask') return;
 
-    if (show.kind === 'ask') {
-      const answer = (yes) => send({ t: 'answer', yes });
-      openPrompt({
-        kind: 'ask',
-        text: 'Save your place on this site?',
-        detail: 'Keeps the title, episode, time and page link in this browser.',
-        small: show.profile ? `Saving to: ${show.profile}` : '',
-        buttons: [{ label: 'Yes', main: true, run: () => answer(true) }, { label: 'No', run: () => answer(false) }],
-        onEscape: () => answer(false),
-        seconds: 15,
-        onTimeout: () => answer(false),
-      });
-    } else if (show.kind === 'resume' && !st.resumeShown) {
+    if (show.kind === 'resume' && !st.resumeShown) {
       st.resumeShown = true;
       openPrompt({
         kind: 'resume',
@@ -660,6 +710,13 @@
     if (isTop && document.querySelector('video, iframe')) checkMetaSoon(1200);
   }, { capture: true, passive: true });
   on(document, 'visibilitychange', () => { if (document.hidden) reportLeaving(); });
-  on(window, 'pagehide', reportLeaving);
+  on(window, 'pagehide', () => {
+    reportLeaving();
+    if (prompt?.kind !== 'ask') return;
+    closePrompt();
+    send({ t: 'askGone', doc: DOC });
+    on(window, 'pageshow', () => { lastSeen = ''; lookForPlayer(); }, { once: true }); // back button
+  });
   if (isTop) watchPage();
+  later(500, lookForPlayer);
 })();

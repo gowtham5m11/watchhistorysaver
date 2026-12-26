@@ -5,8 +5,7 @@ globalThis.WHS = globalThis.WHS || {};
   const P = () => WHS.parse;
 
   const DEFAULT_SETTINGS = {
-    minMinutes: 5, askAfterMinutes: 5, updateNotifs: true, releaseCheck: true,
-    episodeAlerts: false, autoDeleteMonths: 0, rememberServer: false,
+    minMinutes: 5, updateNotifs: true, releaseCheck: true, autoDeleteMonths: 0, rememberServer: false,
   };
   const FINISHED_AT = 0.95;
   const MIN_PLACE = 30; // a saved position below this isn't worth protecting
@@ -54,28 +53,6 @@ globalThis.WHS = globalThis.WHS || {};
     return { season: int(n.season, 0, 9999), episode, url: httpUrl(n.url) || null };
   }
 
-  function cleanShow(s) {
-    if (!isObj(s)) return null;
-    const id = int(s.id, 1, 1e9);
-    const name = str(s.name, LIMITS.title);
-    if (id === null || !name) return null;
-    const url = typeof s.url === 'string' && s.url.startsWith('https://www.tvmaze.com/') ? s.url.slice(0, 500) : '';
-    return { id, name, url };
-  }
-
-  function cleanTvmaze(t) {
-    if (!isObj(t)) return null;
-    if (t.none === true) return { none: true };
-    if (Array.isArray(t.candidates)) {
-      const candidates = t.candidates.slice(0, 5).flatMap((c) => {
-        const show = cleanShow(c);
-        return show ? [{ id: show.id, name: show.name, year: int(c.year, 1870, 2200), url: show.url }] : [];
-      });
-      return candidates.length ? { candidates } : null;
-    }
-    return cleanShow(t);
-  }
-
   function cleanEntry(raw, now) {
     const meta = cleanMeta(raw);
     if (!meta) return null;
@@ -99,9 +76,7 @@ globalThis.WHS = globalThis.WHS || {};
       id: idOk ? raw.id : makeId(meta), ...meta,
       url, site: siteOf(url) || cleanSite(raw.site),
       createdAt: time(raw.createdAt, now), updatedAt: time(raw.updatedAt, now),
-      hidden: raw.hidden === true, muted: raw.muted === true,
-      episodes, next: cleanNext(raw.next), tvmaze: cleanTvmaze(raw.tvmaze),
-      lastAlert: typeof raw.lastAlert === 'string' && EP_KEY.test(raw.lastAlert) ? raw.lastAlert : null,
+      hidden: raw.hidden === true, episodes, next: cleanNext(raw.next),
     };
   }
 
@@ -110,11 +85,9 @@ globalThis.WHS = globalThis.WHS || {};
   function cleanSettings(patch) {
     const out = {};
     if (!isObj(patch)) return out;
-    for (const key of ['minMinutes', 'askAfterMinutes']) {
-      const n = own(patch, key);
-      if (typeof n === 'number' && n >= 0 && n <= 600) out[key] = n;
-    }
-    for (const key of ['updateNotifs', 'releaseCheck', 'episodeAlerts', 'rememberServer']) {
+    const minutes = own(patch, 'minMinutes');
+    if (typeof minutes === 'number' && minutes >= 0 && minutes <= 600) out.minMinutes = minutes;
+    for (const key of ['updateNotifs', 'releaseCheck', 'rememberServer']) {
       if (typeof own(patch, key) === 'boolean') out[key] = patch[key];
     }
     const months = int(own(patch, 'autoDeleteMonths'), 0, 120);
@@ -165,8 +138,8 @@ globalThis.WHS = globalThis.WHS || {};
 
   function newEntry(meta, id, now) {
     return {
-      id, ...meta, url: '', site: '', createdAt: now, updatedAt: now, hidden: false, muted: false,
-      episodes: {}, next: null, tvmaze: null, lastAlert: null,
+      id, ...meta, url: '', site: '', createdAt: now, updatedAt: now, hidden: false,
+      episodes: {}, next: null,
     };
   }
 
@@ -247,7 +220,7 @@ globalThis.WHS = globalThis.WHS || {};
     return {
       ...top, id: a.id, year: top.year ?? other.year, url: top.url || other.url, site: top.site || other.site,
       createdAt: Math.min(a.createdAt || b.createdAt, b.createdAt || a.createdAt),
-      tvmaze: top.tvmaze || other.tvmaze, lastAlert: top.tvmaze ? top.lastAlert : other.lastAlert, episodes,
+      episodes,
     };
   }
 
@@ -352,7 +325,6 @@ globalThis.WHS = globalThis.WHS || {};
       if (ep) ep.url = entry.url;
     }
     if (typeof patch.hidden === 'boolean') entry.hidden = patch.hidden;
-    if (typeof patch.muted === 'boolean') entry.muted = patch.muted;
 
     // Remember the fix, or the next visit would bring the wrong reading back.
     const samePage = oldPage && entry.url === oldPage;
@@ -370,8 +342,6 @@ globalThis.WHS = globalThis.WHS || {};
 
     Object.assign(entry, meta, { updatedAt: now });
     if (sameTitle(before, meta)) return entry;
-    entry.tvmaze = null;
-    entry.lastAlert = null;
     removeEntry(data, id, now);
     const newId = findId(data, meta) || makeId(meta);
     const there = own(data.entries, newId);
@@ -383,6 +353,10 @@ globalThis.WHS = globalThis.WHS || {};
 
   // ---------- Sites ----------
 
+  // 'yes' saves, 'never' means the user chose not to be asked, anything else is 'new'.
+  // YouTube's pages and players are also left out in manifest.json.
+  const IGNORED = /(?:^|\.)(?:youtube\.com|youtube-nocookie\.com|youtu\.be)$/;
+  const isIgnored = (site) => IGNORED.test(String(site).replace(/:\d+$/, ''));
   const siteState = (data, site) => (own(data.sites, site) || {}).state || 'new';
   function setSiteState(data, site, state, now) {
     if (state === 'new') delete data.sites[site];
@@ -483,7 +457,7 @@ globalThis.WHS = globalThis.WHS || {};
       }
     };
     each('sites', (site, s) => {
-      if (cleanSite(site) && isObj(s) && ['yes', 'no1', 'no2'].includes(s.state)) {
+      if (cleanSite(site) && !isIgnored(site) && isObj(s) && ['yes', 'never'].includes(s.state)) {
         out.sites[site] = { state: s.state, updatedAt: time(s.updatedAt, now) };
       }
     });
@@ -569,8 +543,8 @@ globalThis.WHS = globalThis.WHS || {};
       total.updated += result.updated;
     }
     // Only fill in settings the user hasn't changed here, and never let a file turn on
-    // something that sends titles out or deletes history.
-    const { episodeAlerts, autoDeleteMonths, ...safe } = cleanSettings(file.settings);
+    // something that deletes history.
+    const { autoDeleteMonths, ...safe } = cleanSettings(file.settings);
     for (const [key, value] of Object.entries(safe)) {
       if (state.settings[key] === DEFAULT_SETTINGS[key]) state.settings[key] = value;
     }
@@ -581,6 +555,18 @@ globalThis.WHS = globalThis.WHS || {};
 
   const api = () => globalThis.browser ?? globalThis.chrome;
   const PLAIN = ['settings', 'profiles', 'activeProfile', 'pause', 'update', 'notified', 'lastRun', 'welcomed'];
+
+  // Up to 1.0.3 a no was saved for good, and episode alerts kept details with each series.
+  function dropOldFields(data) {
+    for (const [site, { state }] of Object.entries(data.sites)) {
+      if (state === 'no1' || state === 'no2' || isIgnored(site)) delete data.sites[site];
+    }
+    for (const e of Object.values(data.entries)) {
+      delete e.tvmaze;
+      delete e.lastAlert;
+      delete e.muted;
+    }
+  }
 
   function openState(raw) {
     const state = {
@@ -604,6 +590,7 @@ globalThis.WHS = globalThis.WHS || {};
       if (!opened[id]) {
         const data = { ...emptyData(), ...raw[`data:${id}`] };
         opened[id] = { before: textOf(`data:${id}`, data), data };
+        dropOldFields(data);
       }
       return opened[id].data;
     };
@@ -644,10 +631,10 @@ globalThis.WHS = globalThis.WHS || {};
   WHS.store = {
     DEFAULT_SETTINGS, LIMITS,
     // pure
-    own, str, seconds, httpUrl, siteOf, cleanMeta, cleanNext, cleanShow, cleanEntry, cleanSettings, cleanData, cleanSite,
+    own, str, seconds, httpUrl, siteOf, cleanMeta, cleanNext, cleanEntry, cleanSettings, cleanData, cleanSite,
     emptyData, norm, makeId, playKey, findId, savedEpisode, setServer, placeAtRisk, isFinished, upsert, manualAdd, list, lastWatched,
     removeEntry, restoreEntry, mergeEntries, resolveMeta, correctPage, editEntry,
-    siteState, setSiteState, movePreview, moveSite, expiredIds, autoDelete, mergeData, exportAll, importAll, openState,
+    isIgnored, siteState, setSiteState, movePreview, moveSite, expiredIds, autoDelete, mergeData, exportAll, importAll, openState,
     // storage
     update,
   };

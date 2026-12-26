@@ -31,14 +31,14 @@
 
   <figure>
     <div class="player" role="img" aria-label="Illustration: a video player showing The Lantern Keepers, season 2 episode 5. A small prompt asks Resume from 42:10? with two choices, Resume and Start over.">
-      <div class="title">The Lantern Keepers, S2 E5</div>
+      <div class="title">Example: The Lantern Keepers, S2 E5</div>
       <div class="prompt">
         <b>Resume from 42:10?</b>
         <div class="choices"><span class="main">Resume</span><span>Start over</span></div>
       </div>
       <div class="controls"><i></i><span>0:03</span><span class="track"></span><span>51:20</span></div>
     </div>
-    <figcaption>An illustration with a made-up show. The real prompt may look slightly different.</figcaption>
+    <figcaption>An example with a made-up show. If you stopped at 42:10, this is what you see when you come back.</figcaption>
   </figure>
 
   <section id="access">
@@ -46,7 +46,7 @@
     <div>
       <p>Your browser describes this as permission to “read and change all your data on all websites”. That is broad, so here is why it’s needed and how it’s used.</p>
       <ul>
-        <li><strong>Why all sites:</strong> it can’t know in advance which sites you watch on, and it has to be on a page to notice that a video is playing. Many sites also load their player from a different address.</li>
+        <li><strong>Why all sites:</strong> it can’t know in advance which sites you watch on, and it has to be on a page to notice that it has a video player. Many sites also load their player from a different address.</li>
         <li><strong>What it reads:</strong> the page’s address and title, episode details, links to the next episode, and the state of any video. It reads the site’s server names only if you turn on <strong>Remember the server I used</strong>.</li>
         <li><strong>What it changes:</strong> it shows its own prompts on the page. It moves or plays the video, or opens the next episode, only when you choose that in a prompt.</li>
       </ul>
@@ -62,9 +62,11 @@
       <ul>
         <li><strong>Before you answer,</strong> it reads the page’s address and title, the episode, and the video’s time. It holds this temporarily, and it’s gone when you close the tab or browser.</li>
         <li><strong>If you say yes,</strong> it saves the title, season and episode, your place, when you watched, and the page’s address.</li>
-        <li><strong>If you say no,</strong> nothing is added to your history. It asks once more, then keeps only your answer so that it doesn’t ask again.</li>
+        <li><strong>If you say no,</strong> nothing is saved, and what it was holding is deleted. It asks again the next time you open the site.</li>
+        <li><strong>If you choose Don’t ask again,</strong> nothing is saved. It keeps only the site’s name, so that it doesn’t ask there again.</li>
       </ul>
-      <p>What it saves stays in this browser, and we never receive it. The one exception is optional: <a href="#data">new episode alerts</a> send the titles of your series to TVmaze.</p>
+      <p>What it saves stays in this browser. Your titles are never sent to us or any other service, unless you <a href="#data">report a wrong title</a> yourself.</p>
+      <p>YouTube is ignored, including YouTube videos on other sites.</p>
       <p>It doesn’t keep a list of the other pages you visit, or record passwords, messages or what you type.</p>
       <p>To stop on a site, click the extension’s icon and turn off <strong>Track this site</strong>. You can also pause it everywhere.</p>
     </div>
@@ -73,13 +75,12 @@
   <section id="start">
     <h2>Right after installing</h2>
     <div>
-      <p>Nothing appears at first. That’s intended.</p>
       <ol>
-        <li>Play something as you normally would.</li>
-        <li>After about 5 minutes of playback, a small prompt asks whether to save your place on this site.</li>
-        <li>Choose <strong>Yes</strong> and your progress is kept, including the minutes you just watched. From then on it saves in the background.</li>
+        <li>Open a page with a video, as you normally would. If it was already open, refresh it.</li>
+        <li>A small prompt asks whether to save your place on this site.</li>
+        <li>Choose <strong>Yes</strong>, and from then on it saves in the background.</li>
       </ol>
-      <p>If you choose <strong>No</strong>, or leave the prompt alone for 15 seconds, it asks once more the first time you pause. After a second no, it never asks on that site again.</p>
+      <p>If you choose <strong>No</strong>, or leave the prompt alone for 15 seconds, nothing is saved. It asks again each time you open the site, until you say yes or choose <strong>Don’t ask again</strong>.</p>
       <p>Changed your mind? Open the site, click the extension’s icon in the toolbar and turn on <strong>Track this site</strong>. You can turn a site off the same way. If you can’t see the icon, look in your browser’s extensions menu.</p>
     </div>
   </section>
@@ -108,7 +109,6 @@
       <p class="note"><strong>Removing the extension deletes your history.</strong> Export it to a file first from the full history page, under Settings. You can import that file again later, or in another browser.</p>
       <p>The extension contacts other services only in these cases:</p>
       <ul>
-        <li><strong>New episode alerts</strong> are off until you turn them on. They send the titles of series in your list to <a href="https://www.tvmaze.com/">TVmaze</a>, a public episode database. Movies, hidden or muted titles, sites and watch times are not sent.</li>
         <li><strong>Version checks</strong> happen only if you installed from GitHub. Once a day the extension asks GitHub for the latest version number. You can turn this off in Settings.</li>
         <li><strong>Wrong title reports</strong> open a pre-filled GitHub issue. Nothing is submitted until you submit it yourself. Issues are public, so read it first.</li>
       </ul>
@@ -153,7 +153,7 @@
       <ul>
         <li>The extension doesn’t host, provide or link to videos of its own. It only remembers your place on pages you open yourself.</li>
         <li>Some players hide their video from extensions, so it can’t save your place there.</li>
-        <li>Live streams and videos shorter than 5 minutes are ignored. You can change the minimum length in Settings.</li>
+        <li>Live streams, YouTube and videos shorter than 5 minutes are ignored. You can change the minimum length in Settings.</li>
         <li>Profiles keep separate histories, but they have no passwords. Anyone using this browser can switch between them.</li>
       </ul>
     </div>
@@ -162,6 +162,8 @@
   <section id="whats-new">
     <h2>What’s new</h2>
     <div>
+      <h3>1.0.4</h3>
+      <p>It now asks each time you open a site that isn’t saved yet, and you can choose Don’t ask again. New episode alerts are gone, so no titles are sent to an episode database. YouTube is ignored.</p>
       <h3>1.0.3</h3>
       <p>The question about saving on a site now says what is kept and where. This page now starts with why the extension needs access to all sites. The extension is also now free software under the GPL 3.0 license.</p>
       <h3>1.0.2</h3>
@@ -169,14 +171,13 @@
       <h3>1.0.1</h3>
       <p>Can remember which server you used for each episode and show its name when you come back. It is off until you turn it on in Settings, under Watching. Show names are also read correctly on more sites.</p>
       <h3>1.0.0</h3>
-      <p>The first version. It saves your episode and place, offers to resume, suggests the next episode, and includes optional new episode alerts, profiles, and export and import.</p>
+      <p>The first version. It saves your episode and place, offers to resume, suggests the next episode, and includes profiles, and export and import.</p>
     </div>
   </section>
 </main>
 
 <footer class="wrap">
   <p><a href="privacy.html">Privacy policy</a> · <a href="https://gowtham5m11.github.io/watchhistorysaver/feedback.html">Feedback</a> · <a href="https://github.com/gowtham5m11/watchhistorysaver">Source code</a> · <a href="https://github.com/gowtham5m11/watchhistorysaver/blob/main/LICENSE">GPL 3.0 license</a> · <a href="https://github.com/gowtham5m11/watchhistorysaver/issues">GitHub issues</a></p>
-  <p>Episode information for alerts comes from <a href="https://www.tvmaze.com/">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>.</p>
 </footer>
 <script src="site.js"></script>
 </body>

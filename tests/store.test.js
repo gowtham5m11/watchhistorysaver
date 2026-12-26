@@ -1,7 +1,7 @@
 // Run from the repo root:
 //   jsc src/lib/parse.js src/lib/store.js tests/store.test.js
 // (jsc: /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc)
-// Also loads episodes.js and background.js against a pretend browser.
+// Also loads background.js against a pretend browser.
 
 // ---------- Pretend browser ----------
 
@@ -240,10 +240,10 @@ function pureTests() {
   const s2 = S.openState({});
   S.importAll(s2, file(evil, { settings: { episodeAlerts: true, autoDeleteMonths: 3, minMinutes: 2, junk: 1 } }), clock);
   const film = s2.db().entries['movie:film:'];
-  eq('import drops bad data', [Object.keys(s2.db().entries), film.url, film.updatedAt, film.extra, film.episodes, film.tvmaze.url, s2.db().sites, s2.db().deleted],
-    [['movie:film:'], '', clock, undefined, { movie: { season: null, episode: null, position: 0, duration: 0, finished: false, url: '', updatedAt: 3 } }, '',
+  eq('import drops bad data', [Object.keys(s2.db().entries), film.url, film.updatedAt, film.extra, film.episodes, 'tvmaze' in film, s2.db().sites, s2.db().deleted],
+    [['movie:film:'], '', clock, undefined, { movie: { season: null, episode: null, position: 0, duration: 0, finished: false, url: '', updatedAt: 3 } }, false,
       { 'ok.test': { state: 'yes', updatedAt: 5 } }, {}]);
-  eq('import never turns on alerts or auto-delete', [s2.settings.episodeAlerts, s2.settings.autoDeleteMonths, s2.settings.minMinutes], [false, 0, 2]);
+  eq('import never turns on auto-delete', [s2.settings.episodeAlerts, s2.settings.autoDeleteMonths, s2.settings.minMinutes], [undefined, 0, 2]);
   eq('prototype untouched', [({}).state, ({}).type], [undefined, undefined]);
 }
 
@@ -281,30 +281,68 @@ async function backgroundTests() {
   // Asking
   await fresh();
   await visit(1, 5);
-  eq('new site: silent at first', await video(1, 'a', 1, 1, 'start'), null);
-  eq('asks after five minutes', await video(1, 'a', 301, 301), { kind: 'ask', site: 'one.test', profile: 'Me' });
-  eq('asks once', await video(1, 'a', 311, 311), null);
-  eq('nothing saved before a yes', Object.keys(db().entries), []);
-  await page(1, { t: 'answer', yes: true });
-  eq('yes saves held progress', place(5), 311);
+  const seen = (id, duration, doc = 'd1') => page(id, { t: 'seen', doc, duration });
+  const question = { kind: 'ask', site: 'one.test', profile: 'Me' };
+  eq('a short clip is not asked about', await seen(1, 60), {});
+  eq('asks as soon as a player appears', await seen(1, 0), { show: question });
+  eq('only one frame asks', await seen(1, 2640, 'd2'), { wait: true });
+  eq('playing does not ask twice', await video(1, 'a', 301, 301), null);
+  eq('nothing saved before a yes', [Object.keys(db().entries), db().sites], [[], {}]);
+  await page(1, { t: 'answer', choice: 'yes' });
+  eq('yes saves held progress', place(5), 301);
+  eq('nothing to ask once saved', await seen(1, 2640), { done: true });
 
   await fresh();
   await visit(1, 5);
-  await video(1, 'a', 301, 301);
-  await page(1, { t: 'answer', yes: false });
-  eq('after a no, silent while watching', await video(1, 'a', 320, 320), null);
-  eq('second ask at a pause', (await video(1, 'a', 330, 330, 'pause')).kind, 'ask');
-  await page(1, { t: 'answer', yes: false });
-  eq('second no is final', [db().sites['one.test'].state, session.dump()['tab:1'].held, await video(1, 'b', 400, 400, 'pause')], ['no2', {}, null]);
+  await seen(1, 2640);
+  await video(1, 'a', 20, 20);
+  await page(1, { t: 'answer', choice: 'no' });
+  eq('a no is not saved and drops progress', [db().sites, session.dump()['tab:1'].held], [{}, {}]);
+  await visit(1, 6);
+  eq('a no lasts for the visit', [await seen(1, 2640), await video(1, 'b', 60, 60), await video(1, 'b', 61, 61, 'pause'), session.dump()['tab:1'].held], [{ done: true }, null, null, {}]);
+  await visit(2, 5);
+  eq('opening the site again asks again', await seen(2, 2640), { show: question });
+  tabs[1] = { id: 1, url: 'https://two.test/', title: 'Two' };
+  await page(1, { t: 'meta', url: tabs[1].url, meta: { type: 'movie', title: 'Two' } }, 0);
+  await visit(1, 5);
+  eq('so does coming back from another site', await seen(1, 2640), { show: question });
+  await page(1, { t: 'answer', choice: 'never' });
+  eq("don't ask again is remembered", [db().sites['one.test'].state, await seen(1, 2640), await video(1, 'c', 60, 60)], ['never', { done: true }, null]);
+  await visit(3, 5);
+  eq('in every tab', await seen(3, 2640), { done: true });
+  await ui('forgetSite', { site: 'one.test' });
+  eq('forgetting the site asks again', await seen(3, 2640), { show: question });
+  await page(3, { t: 'askGone', doc: 'other' });
+  eq('another frame closing changes nothing', await seen(3, 2640), { wait: true });
+  await page(3, { t: 'askGone', doc: 'd1' });
+  eq('an unanswered question comes back on the next page', await seen(3, 2640), { show: question });
+  chrome.tabs.onRemoved.fire(3); await settle();
+  eq('closing the tab on a question saves nothing', [db().sites, session.dump()['tab:3']], [{}, undefined]);
+  await ui('setPause', { mode: 'forever' });
+  await visit(4, 5);
+  eq('paused: no question', await seen(4, 2640), {});
+  await ui('setPause', { mode: 'off' });
+  await visit(4, 6);
+  eq('a playing video asks if nothing did before', await video(4, 'p', 3, 3, 'start'), question);
 
+  // YouTube
   await fresh();
-  await visit(1, 5); await visit(2, 5);
-  await video(1, 'a', 301, 301); await video(2, 'b', 301, 301);
-  await page(1, { t: 'answer', yes: false }); await page(2, { t: 'answer', yes: false });
-  eq('two tabs asking count as one no', db().sites['one.test'].state, 'no1');
-  await video(1, 'a', 330, 330, 'pause');
-  chrome.tabs.onRemoved.fire(1); await settle();
-  eq('closing the tab on a question is a no', [db().sites['one.test'].state, session.dump()['tab:1']], ['no2', undefined]);
+  tabs[1] = { id: 1, url: 'https://www.youtube.com/watch?v=abc', title: 'A video' };
+  eq('YouTube is not asked about', await seen(1, 2640), { show: null });
+  await ui('setSite', { site: 'youtube.com', yes: true });
+  await video(1, 'y', 500, 500);
+  const { current } = await ui('getState', { tabId: 1 });
+  eq('or saved, even if it was turned on before', [current.state, db().entries, db().sites], ['ignored', {}, {}]);
+  eq('only YouTube is ignored', ['youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com:443', 'notyoutube.com', 'youtube.com.example.org'].map(S.isIgnored), [true, true, true, false, false]);
+
+  // Data from before 1.0.4
+  await fresh();
+  await chrome.storage.local.set({ settings: { episodeAlerts: true, askAfterMinutes: 5, minMinutes: 3 }, 'data:default': { ...S.emptyData(),
+    sites: { 'a.test': { state: 'yes', updatedAt: 1 }, 'b.test': { state: 'no1', updatedAt: 1 }, 'c.test': { state: 'no2', updatedAt: 1 } },
+    entries: { 'series:old:': { id: 'series:old:', type: 'series', title: 'Old', year: null, season: 1, episode: 1, url: '', site: '', createdAt: 1, updatedAt: 1, hidden: false, muted: true, episodes: {}, next: null, tvmaze: { id: 3, name: 'Old', url: '' }, lastAlert: 's1e1' } } } });
+  await ui('list', {}); await ui('setSettings', { patch: { minMinutes: 4 } });
+  eq('old answers are asked again and alert details are deleted', [Object.keys(db().sites), Object.keys(db().entries['series:old:']).filter((k) => ['tvmaze', 'lastAlert', 'muted'].includes(k)), 'episodeAlerts' in local.dump().settings, local.dump().settings.minMinutes], [['a.test'], [], false, 4]);
+  eq('and nothing was sent anywhere', fetched, []);
 
   // Resuming
   await tracked();
@@ -429,32 +467,6 @@ async function backgroundTests() {
   const report = decodeURIComponent((await ui('reportUrl', { tabId: 1 })).url);
   eq('report has no address', [report.includes('Paper Lanterns'), report.includes('episode-5'), report.startsWith('https://github.com/')], [true, false, true]);
 
-  // Alerts
-  const aired = (n) => ({ season: 2, number: n, airstamp: new Date(clock - DAY).toISOString() });
-  let list = [aired(4), aired(5), { season: 2, number: 9, airstamp: new Date(clock + 9 * DAY).toISOString() }];
-  respond = (url) => ({ status: 200, body: url.includes('/search/') ? [{ show: { id: 7, name: 'Paper Lanterns', premiered: '2020-01-01', url: 'https://www.tvmaze.com/shows/7' } }] : list });
-  eq('alerts off: refused, nothing sent', [(await ui('alertsCheck')).ok, fetched.length], [false, 0]);
-  await ui('setSettings', { patch: { episodeAlerts: true } });
-  await ui('manualAdd', { item: { type: 'series', title: 'Secret', season: 1, episode: 1 } });
-  await ui('editEntry', { id: 'series:secret:', patch: { hidden: true } });
-  await ui('manualAdd', { item: { type: 'movie', title: 'Film' } });
-  await ui('alertsCheck');
-  eq('first check only sets a baseline', [notes.length, db().entries['series:paper lanterns:'].lastAlert], [0, 's2e5']);
-  eq('only the visible series is sent', fetched, ['https://api.tvmaze.com/search/shows?q=Paper%20Lanterns', 'https://api.tvmaze.com/shows/7/episodes']);
-  list = [...list, aired(6), aired(7)];
-  clock += DAY;
-  await ui('alertsCheck'); clock += DAY; await ui('alertsCheck');
-  eq('one notification for the newest', notes.map((n) => n.message), ['Paper Lanterns: S2 E7 has aired']);
-  chrome.notifications.onClicked.fire(notes[0].id); await settle();
-  eq('clicking opens the last page', opened, [U(5)]);
-  respond = () => ({ status: 429 }); clock += DAY;
-  eq('rate limiting stops the run', (await ui('alertsCheck')).ok, false);
-  const E = WHS.episodes;
-  eq('two exact matches need a choice', E.matchShow({ title: 'A' }, [1, 2].map((id) => ({ show: { id, name: 'A' } }))).candidates.length, 2);
-  eq('no results', E.matchShow({ title: 'A' }, []), { none: true });
-  const eps = E.cleanEpisodes([{ season: 1, number: 10, airstamp: '2020-01-01' }, { season: 2, number: 1, airstamp: '2021-01-01' }]);
-  eq('next rolls into a new season', E.nextAfter(eps, { season: 1, episode: 10 }, clock), { season: 2, episode: 1, url: null });
-
   // Install, updates, releases
   await fresh();
   chrome.runtime.onInstalled.fire({ reason: 'install' }); await settle();
@@ -483,7 +495,7 @@ async function backgroundTests() {
   // Every contract request has a handler
   const names = ['getState', 'list', 'setSite', 'listSites', 'forgetSite', 'setPause', 'deleteEntry', 'restoreEntry', 'editEntry', 'correct', 'manualAdd',
     'addProfile', 'renameProfile', 'deleteProfile', 'switchProfile', 'setSettings', 'autoDeletePreview', 'export', 'import', 'movePreview', 'moveSite',
-    'alertsCheck', 'pickShow', 'applyUpdate', 'reportUrl'];
+    'applyUpdate', 'reportUrl'];
   const missing = [];
   for (const t of names) if ((await ui(t, {})).error === 'Unknown request.') missing.push(t);
   eq('every UI request is handled', missing, []);
@@ -516,7 +528,7 @@ function serverTests() {
   S.setServer(kept, 'two.test', '');
   S.setServer(null, 'two.test', 'Boise');
   eq('server alone can change, only on its own site', [kept.server, kept.position], ['Reno', 100]);
-  const raw = { settings: { rememberServer: true, askAfterMinutes: 5 }, 'data:default': { sites: {}, entries: {} }, profiles: [{ id: 'default', name: 'Me' }] };
+  const raw = { settings: { rememberServer: true, minMinutes: 5 }, 'data:default': { sites: {}, entries: {} }, profiles: [{ id: 'default', name: 'Me' }] };
   const opened = S.openState(raw);
   opened.db();
   eq('looking is not a change', ['settings', 'data:default', 'profiles'].filter((k) => k in opened.changes().set), []);
@@ -529,7 +541,7 @@ function serverTests() {
   try {
     pureTests();
     serverTests();
-    for (const file of ['src/config.js', 'src/lib/episodes.js', 'src/background.js']) load(file);
+    for (const file of ['src/config.js', 'src/background.js']) load(file);
     await backgroundTests();
   } catch (e) {
     failures++;

@@ -53,8 +53,8 @@
       <div>
         <p>Your place is only saved on sites you turn on. These choices belong to the current profile.</p>
         <ul id="sites" class="rows"></ul>
-        <p id="no-sites" class="muted" hidden>No sites yet. They appear here once you've answered for one.</p>
-        <p class="hint">Forgetting a site means we'll ask about it again as if it were new. Titles already saved stay in your list.</p>
+        <p id="no-sites" class="muted" hidden>No sites yet. They appear here once you say yes, or choose Don't ask again.</p>
+        <p class="hint">Forgetting a site means we'll ask about it again. Titles already saved stay in your list.</p>
       </div>
     </section>
 
@@ -83,28 +83,9 @@
           <span class="unit"><input type="number" id="min-minutes" min="0" max="600" step="any" aria-describedby="min-hint"> minutes</span>
         </div>
         <div class="setting">
-          <label for="ask-minutes">Ask about a new site after<span class="hint" id="ask-hint">Counts time actually spent watching.</span></label>
-          <span class="unit"><input type="number" id="ask-minutes" min="0" max="600" step="any" aria-describedby="ask-hint"> minutes</span>
-        </div>
-        <div class="setting">
           <label for="remember-server">Remember the server I used<span class="hint" id="server-hint">Saves its name with each episode and shows it when you come back. Some sites' server menus can't be recognized. Refresh open video pages after changing this.</span></label>
           <input type="checkbox" class="switch" role="switch" id="remember-server" aria-describedby="server-hint">
         </div>
-      </div>
-    </section>
-
-    <section aria-labelledby="h-alerts" id="alerts">
-      <h2 id="h-alerts">New episode alerts</h2>
-      <div>
-        <p>Get a notification when a new episode of a series in your list has aired. It may take longer to reach the site you use.</p>
-        <p>To do this, the titles of your series are sent to TVmaze, a free episode database. Nothing else from your list is sent: no movies, sites or times. Hidden titles are left out.</p>
-        <div class="actions" id="alerts-actions"></div>
-        <div id="alerts-shows" hidden>
-          <h3>Your series</h3>
-          <ul id="shows" class="rows"></ul>
-          <p id="no-shows" class="muted" hidden>There are no series in your list yet.</p>
-        </div>
-        <p class="hint">Episode data from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
       </div>
     </section>
 

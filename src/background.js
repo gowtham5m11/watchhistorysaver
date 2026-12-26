@@ -1,19 +1,19 @@
 // Message router, tab tracking, alarms and notifications.
 // Chrome runs this as a service worker; Firefox loads the same files from the manifest.
 if (typeof importScripts === 'function') {
-  importScripts('/src/config.js', '/src/lib/parse.js', '/src/lib/store.js', '/src/lib/episodes.js');
+  importScripts('/src/config.js', '/src/lib/parse.js', '/src/lib/store.js');
 }
 globalThis.WHS = globalThis.WHS || {};
 (() => {
   const api = globalThis.browser ?? globalThis.chrome;
-  const { parse, store: S, episodes, config } = WHS;
+  const { parse, store: S, config } = WHS;
 
   const HOUR = 3600e3;
   const GUARD_SECONDS = 120; // playback after which a new position may replace a better saved one
   const SETTLE_MS = 20e3; // wait after a page changes episode before its video does
   const META_WAIT_MS = 10e3; // wait for the page to say what is playing
   const SERVER_SETTLE_MS = 3000;
-  const ASK_LIFETIME_MS = 20e3; // content answers within 15 s; past this it never will
+  const ASK_LIFETIME_MS = 20e3; // an unanswered question older than this may be asked again
   const VERSION = api.runtime.getManifest().version;
   const PAGES = api.runtime.getURL('');
 
@@ -31,7 +31,7 @@ globalThis.WHS = globalThis.WHS || {};
     const run = (tabQueues.get(tabId) || Promise.resolve()).then(async () => {
       const key = `tab:${tabId}`;
       const saved = (await api.storage.session.get(key))[key];
-      const tab = { page: null, last: null, vids: {}, held: {}, ask: null, resume: null, ...saved };
+      const tab = { page: null, last: null, vids: {}, held: {}, ask: null, asked: null, resume: null, ...saved };
       const result = await fn(tab);
       await api.storage.session.set({ [key]: tab });
       return result;
@@ -64,11 +64,8 @@ globalThis.WHS = globalThis.WHS || {};
 
   // Starts each video's bookkeeping afresh, as if it had just been noticed.
   function resetVideos(tab, { newProfile }) {
-    for (const v of Object.values(tab.vids)) {
-      v.key = null;
-      if (newProfile) { v.askBase = null; v.asked = null; }
-    }
-    if (newProfile) tab.held = {};
+    for (const v of Object.values(tab.vids)) v.key = null;
+    if (newProfile) { tab.held = {}; tab.asked = null; }
     tab.ask = null;
     tab.resume = null;
   }
@@ -91,6 +88,20 @@ globalThis.WHS = globalThis.WHS || {};
   const titleFallback = (c) => S.cleanMeta(parse.fromParts({ url: c.url, title: c.title }))
     || S.cleanMeta({ type: 'movie', title: c.title || c.site });
 
+  // ---------- Asking about a site ----------
+
+  // Asked once per visit: until the tab goes to another site or closes.
+  const saidNo = (tab, site) => tab.asked === site && !tab.ask;
+
+  // The question to show, or null while it is already on screen. `doc` names the page or frame
+  // that will show it.
+  function ask(state, tab, c, doc, now) {
+    if (tab.ask && tab.ask.site === c.site && now - tab.ask.at < ASK_LIFETIME_MS) return null;
+    tab.asked = c.site;
+    tab.ask = { site: c.site, profile: state.activeProfile, doc: S.str(doc, 80), at: now };
+    return { kind: 'ask', site: c.site, profile: state.profiles.find((p) => p.id === state.activeProfile).name };
+  }
+
   // Saves progress held while the site was unanswered.
   function saveHeld(db, tab, site) {
     const items = Object.entries(tab.held).filter(([, h]) => h.site === site).sort((a, b) => a[1].at - b[1].at);
@@ -106,21 +117,17 @@ globalThis.WHS = globalThis.WHS || {};
     for (const [key, h] of Object.entries(tab.held)) if (h.site === site) delete tab.held[key];
   }
 
-  function settleAsk(state, tab, yes, site, now) {
-    const { ask } = tab;
+  // choice: 'yes', 'no' (for this visit) or 'never'. Ignoring the question is a no.
+  function settleAsk(state, tab, choice, site, now) {
+    const { ask: asked } = tab;
     tab.ask = null;
-    if (!ask && !yes) return; // already settled
-    const pid = ask ? ask.profile : state.activeProfile;
-    if (!state.profiles.some((p) => p.id === pid)) return;
+    const target = asked ? asked.site : site;
+    const pid = asked ? asked.profile : state.activeProfile;
+    if (choice !== 'yes') dropHeld(tab, target);
+    if ((choice !== 'yes' && choice !== 'never') || !state.profiles.some((p) => p.id === pid)) return;
     const db = state.db(pid);
-    const target = ask ? ask.site : site;
-    if (yes) {
-      S.setSiteState(db, target, 'yes', now);
-      saveHeld(db, tab, target);
-    } else if (S.siteState(db, target) === ask.from) { // another tab may have answered first
-      S.setSiteState(db, target, ask.from === 'new' ? 'no1' : 'no2', now);
-      if (ask.from === 'no1') dropHeld(tab, target);
-    }
+    S.setSiteState(db, target, choice, now);
+    if (choice === 'yes') saveHeld(db, tab, target);
   }
 
   // The server picked for what is playing now. A pick counts only once the video has gone on
@@ -155,17 +162,15 @@ globalThis.WHS = globalThis.WHS || {};
     const page = parse.pageKey(c.url);
     const playing = msg.playing === true && reason !== 'pause' && reason !== 'ended';
     tab.last = { vid, position, duration, watched, playing, at: now, url: c.url, site: c.site, frame: c.frameId };
-    if (tab.ask && now - tab.ask.at > ASK_LIFETIME_MS) settleAsk(state, tab, false, c.site, now);
 
     let v = S.own(tab.vids, vid);
     if (!v) {
-      v = { key: null, askBase: 0, base: watched };
+      v = { key: null, base: watched };
       tab.vids[vid] = v;
       const others = Object.keys(tab.vids).filter((id) => id !== vid).sort((a, b) => tab.vids[a].at - tab.vids[b].at);
       for (const old of others.slice(0, -7)) delete tab.vids[old];
     }
     v.at = now;
-    if (v.askBase === null) v.askBase = watched;
 
     const meta = currentMeta(db, tab, c, now);
     if (!meta) return {};
@@ -191,17 +196,14 @@ globalThis.WHS = globalThis.WHS || {};
     const site = S.siteState(db, c.site);
     if (site !== 'yes') {
       v.tracked = false;
-      if (site === 'no2') { dropHeld(tab, c.site); return {}; }
+      if (site === 'never' || saidNo(tab, c.site)) { dropHeld(tab, c.site); return {}; }
       if (settled) {
         tab.held[key] = { ...report, vid };
         const keys = Object.keys(tab.held).sort((a, b) => tab.held[a].at - tab.held[b].at);
         for (const old of keys.slice(0, -20)) delete tab.held[old];
       }
-      const due = site === 'new' ? watched - v.askBase >= settings.askAfterMinutes * 60 : reason === 'pause';
-      if (!due || !canShow || tab.ask || v.asked === site) return {};
-      v.asked = site;
-      tab.ask = { site: c.site, from: site, profile: state.activeProfile, at: now };
-      return { show: { kind: 'ask', site: c.site, profile: state.profiles.find((p) => p.id === state.activeProfile).name } };
+      // Usually asked already, when the player appeared.
+      return canShow ? { show: ask(state, tab, c, msg.doc, now) } : {};
     }
 
     saveHeld(db, tab, c.site);
@@ -273,14 +275,7 @@ globalThis.WHS = globalThis.WHS || {};
 
   async function saveNext(tabId, { pid, id, meta }) {
     const probe = await probeNext(tabId, meta);
-    let next = probe && probe.next;
-    if (!next) {
-      const showId = await S.update((state) => {
-        const e = S.own(state.db(pid).entries, id);
-        return state.settings.episodeAlerts && e && !e.hidden && !e.muted && e.tvmaze ? e.tvmaze.id : null;
-      });
-      if (showId) next = await episodes.findNext(showId, meta);
-    }
+    const next = probe && probe.next;
     if (!next) return;
     await S.update((state) => {
       if (!state.profiles.some((p) => p.id === pid)) return;
@@ -313,6 +308,7 @@ globalThis.WHS = globalThis.WHS || {};
       if (sender.frameId !== 0) return {};
       let server = false;
       await withTab(c.tabId, (tab) => S.update((state) => {
+        if (tab.asked !== c.site) tab.asked = null; // coming back later is a new visit
         if (isPaused(state)) return;
         server = wantsServer(state, c.site);
         const url = S.httpUrl(msg.url) || c.url;
@@ -348,8 +344,24 @@ globalThis.WHS = globalThis.WHS || {};
     nextCheck: handleNextCheck,
     async answer(msg, c) {
       await withTab(c.tabId, (tab) => S.update((state) => {
-        if (!isPaused(state)) settleAsk(state, tab, msg.yes === true, c.site, Date.now());
+        if (!isPaused(state)) settleAsk(state, tab, msg.choice, c.site, Date.now());
       }));
+      return {};
+    },
+    // A page shows a player. {show} asks about the site, {done} means there is nothing to ask,
+    // {wait} means another frame is asking now.
+    seen: (msg, c) => withTab(c.tabId, (tab) => S.update((state) => {
+      const duration = S.seconds(msg.duration); // 0 while unknown
+      if (isPaused(state) || (duration && duration < state.settings.minMinutes * 60)) return {};
+      if (S.siteState(state.db(), c.site) !== 'new' || saidNo(tab, c.site)) return { done: true };
+      const show = ask(state, tab, c, msg.doc, Date.now());
+      return show ? { show } : { wait: true };
+    })),
+    // The question went away with its page or player before it was answered.
+    async askGone(msg, c) {
+      await withTab(c.tabId, (tab) => {
+        if (tab.ask && tab.ask.doc === msg.doc) { tab.ask = null; tab.asked = null; }
+      });
       return {};
     },
     async resumeDone(msg, c) {
@@ -396,7 +408,7 @@ globalThis.WHS = globalThis.WHS || {};
     const { c, raw, last } = seen;
     return S.update((state) => {
       const db = state.db();
-      const current = { site: c.site, state: S.siteState(db, c.site), meta: null, position: 0, duration: 0, entryId: null };
+      const current = { site: c.site, state: S.isIgnored(c.site) ? 'ignored' : S.siteState(db, c.site), meta: null, position: 0, duration: 0, entryId: null };
       if (!last) return current;
       const meta = S.resolveMeta(db, c.url, c.site, raw);
       const entryId = S.findId(db, meta);
@@ -408,7 +420,7 @@ globalThis.WHS = globalThis.WHS || {};
 
   async function answerSite(site, yes) {
     const now = Date.now();
-    await S.update((state) => S.setSiteState(state.db(), site, yes ? 'yes' : 'no2', now));
+    await S.update((state) => S.setSiteState(state.db(), site, yes ? 'yes' : 'never', now));
     await forEachTab(async (tab, id) => {
       if (tab.ask && tab.ask.site === site) { tab.ask = null; hidePrompts(id); }
       if (yes) await S.update((state) => saveHeld(state.db(), tab, site));
@@ -461,8 +473,7 @@ globalThis.WHS = globalThis.WHS || {};
       await forEachTab((tab, id) => {
         if (tab.ask && tab.ask.site === site) { tab.ask = null; hidePrompts(id); }
         dropHeld(tab, site);
-        // "Back to new" includes the wait before asking.
-        for (const v of Object.values(tab.vids)) { v.asked = null; v.askBase = null; }
+        if (tab.asked === site) tab.asked = null;
       });
     },
 
@@ -562,23 +573,6 @@ globalThis.WHS = globalThis.WHS || {};
     movePreview: ({ from, to }) => S.update((state) => ({ changes: S.movePreview(state.db(), from, to) })),
     moveSite: ({ from, to }) => S.update((state) => ({ moved: S.moveSite(state.db(), from, to, Date.now()) })),
 
-    async alertsCheck() {
-      const on = await S.update((state) => state.settings.episodeAlerts);
-      if (!on) throw new Error('New episode alerts are off.');
-      const result = await checkEpisodes();
-      if (result.problem) throw new Error(result.problem);
-      return result;
-    },
-    pickShow: ({ id, show }) => S.update((state) => {
-      const entry = S.own(state.db().entries, id);
-      if (!entry) throw new Error('That title is no longer in the list.');
-      const clean = show ? S.cleanShow(show) : { none: true };
-      if (!clean) throw new Error('That show can\'t be used.');
-      entry.tvmaze = clean;
-      entry.lastAlert = null;
-      return { entry };
-    }),
-
     async applyUpdate() {
       await flushTabs();
       setTimeout(() => api.runtime.reload(), 150); // let this reply reach the page first
@@ -671,21 +665,9 @@ globalThis.WHS = globalThis.WHS || {};
       const release = await S.update((state) => state.update.release);
       return release && openTab(release.url);
     }
-    if (id.startsWith('episode|')) {
-      const [, pid, ...rest] = id.split('|');
-      const url = await S.update((state) => {
-        const entry = state.profiles.some((p) => p.id === pid) && S.own(state.db(pid).entries, rest.join('|'));
-        return entry ? S.httpUrl(entry.url) : '';
-      });
-      return openTab(url || api.runtime.getURL('src/history/history.html'));
-    }
   }
 
   // ---------- Periodic jobs ----------
-
-  const checkEpisodes = () => episodes.checkAll(({ pid, id, title, season, episode }) => (
-    notify(`episode|${pid}|${id}`, 'New episode', `${title}: ${parse.fmtEp({ type: 'series', season, episode })} has aired`)
-  ));
 
   function deleteOld(state) {
     for (const p of state.profiles) S.autoDelete(state.db(p.id), state.settings.autoDeleteMonths, Date.now());
@@ -721,19 +703,14 @@ globalThis.WHS = globalThis.WHS || {};
   async function hourly() {
     const now = Date.now();
     const due = await S.update((state) => {
-      const isDue = (job, every) => !(now - (state.lastRun[job] || 0) < every);
-      const jobs = { daily: isDue('daily', 23.5 * HOUR), episodes: state.settings.episodeAlerts && isDue('episodes', 11.5 * HOUR) };
-      if (jobs.daily) { state.lastRun.daily = now; deleteOld(state); }
-      return jobs;
+      const daily = !(now - (state.lastRun.daily || 0) < 23.5 * HOUR);
+      if (daily) { state.lastRun.daily = now; deleteOld(state); }
+      return daily;
     });
     const open = new Set((await quiet(api.tabs.query({})) || []).map((t) => t.id));
     const closed = (await knownTabs()).filter(({ id }) => !open.has(id)).map(({ id }) => `tab:${id}`);
     if (open.size && closed.length) await api.storage.session.remove(closed);
-    if (due.daily) await quiet(checkRelease());
-    if (due.episodes) {
-      const { complete } = await checkEpisodes();
-      if (complete) await S.update((state) => { state.lastRun.episodes = now; });
-    }
+    if (due) await quiet(checkRelease());
   }
 
   // ---------- Browser events ----------
@@ -742,7 +719,7 @@ globalThis.WHS = globalThis.WHS || {};
     const { tab } = sender;
     if (!tab || tab.incognito || !Number.isInteger(tab.id)) return null;
     const site = S.siteOf(tab.url);
-    return site ? { tabId: tab.id, url: tab.url, title: tab.title, site } : null;
+    return site && !S.isIgnored(site) ? { tabId: tab.id, url: tab.url, title: tab.title, site } : null;
   }
 
   async function route(msg, sender) {
@@ -768,10 +745,7 @@ globalThis.WHS = globalThis.WHS || {};
   });
 
   api.tabs.onRemoved.addListener((tabId) => quiet((async () => {
-    await withTab(tabId, (tab) => {
-      // Closing the tab on a question counts as ignoring it.
-      if (tab.ask) return S.update((state) => { if (!isPaused(state)) settleAsk(state, tab, false, '', Date.now()); });
-    });
+    await withTab(tabId, () => {}); // let its last reports finish
     await api.storage.session.remove(`tab:${tabId}`);
     await notifyPending();
   })()));

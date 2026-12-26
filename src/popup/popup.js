@@ -191,13 +191,12 @@
 
   // ---- this site ----
 
-  const waitText = () => ui.count(state.settings.askAfterMinutes, 'minute');
 
   function siteText(site) {
     if (isPaused()) return 'Paused. Nothing is saved on any site.';
     if (site === 'yes') return 'Your place is being saved here.';
-    if (site === 'no1' || site === 'no2') return 'Nothing is saved here. Titles already in your list stay.';
-    return `Not saving yet. We'll ask after about ${waitText()} of watching, or you can turn it on now.`;
+    if (site === 'never') return "Nothing is saved here, and we won't ask. Titles already in your list stay.";
+    return "Not saving here. We'll ask each time you open this site, or you can turn it on now.";
   }
 
   function drawCurrent() {
@@ -209,6 +208,10 @@
       return;
     }
     const cur = state.current || { site, state: 'new', meta: null };
+    if (cur.state === 'ignored') {
+      box.replaceChildren(el('h2', {}, site), el('p', { class: 'state' }, 'YouTube is ignored, so nothing is saved here.'));
+      return;
+    }
     const track = el('input', { type: 'checkbox', class: 'switch', role: 'switch', key: 'track' });
     track.checked = cur.state === 'yes';
     ui.onAct(track, 'change', async () => {

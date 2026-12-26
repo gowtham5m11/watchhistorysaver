@@ -57,8 +57,7 @@
       else $(id).removeAttribute('aria-current');
     }
     document.title = `${settings ? 'Settings' : 'History'} - Watch History Saver`;
-    if (location.hash === '#settings/alerts') $('alerts').scrollIntoView();
-    else scrollTo(0, 0);
+    scrollTo(0, 0);
   }
   addEventListener('hashchange', () => {
     showView();
@@ -120,7 +119,7 @@
       text = 'Choose Show hidden to see your titles.';
     } else if (!entries.length) {
       head = 'Nothing saved yet';
-      text = `Play something as usual. After about ${ui.count(state.settings.askAfterMinutes, 'minute')} of watching, we'll ask if you want your place saved on that site. You can also add a title yourself.`;
+      text = "When you open a page with a video, we'll ask if you want your place saved on that site. You can also add a title yourself.";
     }
     return el('li', { class: 'empty' }, el('strong', {}, head), text);
   }
@@ -148,7 +147,6 @@
     const next = ep?.finished && entry.next;
     const episodeCount = entry.type === 'movie' ? 0 : Object.keys(entry.episodes || {}).length;
     const isOpen = expanded.has(entry.id);
-    const needsPick = state.settings.episodeAlerts && !entry.hidden && entry.tvmaze?.candidates?.length > 0;
 
     return el('li', { class: 'entry' },
       el('div', { class: 'entry-row' },
@@ -159,7 +157,6 @@
           el('p', { class: 'muted about' }, [entry.site, ui.ago(ui.lastWatched(entry)), entry.hidden && 'Hidden'].filter(Boolean).join(', ')),
           next && el('p', { class: 'times' },
             ui.link(`Up next: ${WHS.parse.fmtEp({ type: 'series', ...next })}`, next.url, { key: `next:${entry.id}` })),
-          needsPick && el('p', { class: 'note' }, el('a', { href: '#settings/alerts' }, 'Choose which show this is for alerts')),
           ui.progressBar(ep)),
         el('div', { class: 'actions entry-actions' },
           episodeCount > 0 && button(isOpen ? 'Hide episodes' : ui.count(episodeCount, 'episode'), () => {
@@ -277,27 +274,22 @@
 
   function drawSettings() {
     const s = state.settings;
-    for (const [id, name] of [['min-minutes', 'minMinutes'], ['ask-minutes', 'askAfterMinutes']]) {
-      if (document.activeElement !== $(id)) $(id).value = s[name];
-    }
+    if (document.activeElement !== $('min-minutes')) $('min-minutes').value = s.minMinutes;
     $('remember-server').checked = s.rememberServer;
     $('update-notifs').checked = s.updateNotifs;
     $('release-check').checked = s.releaseCheck;
     if ($('auto-confirm').hidden) $('auto-delete').value = String(s.autoDeleteMonths || 0);
     drawSites();
-    drawAlerts();
   }
 
-  for (const [id, name] of [['min-minutes', 'minMinutes'], ['ask-minutes', 'askAfterMinutes']]) {
-    ui.onAct($(id), 'change', async () => {
-      const value = $(id).valueAsNumber;
-      if (!Number.isFinite(value) || value < 0 || value > 600) {
-        $(id).value = state.settings[name];
-        throw new Error('Enter a number of minutes from 0 to 600.');
-      }
-      await saveSettings({ [name]: value });
-    });
-  }
+  ui.onAct($('min-minutes'), 'change', async () => {
+    const value = $('min-minutes').valueAsNumber;
+    if (!Number.isFinite(value) || value < 0 || value > 600) {
+      $('min-minutes').value = state.settings.minMinutes;
+      throw new Error('Enter a number of minutes from 0 to 600.');
+    }
+    await saveSettings({ minMinutes: value });
+  });
   ui.onAct($('remember-server'), 'change', () => saveSettings({ rememberServer: $('remember-server').checked }));
   ui.onAct($('update-notifs'), 'change', () => saveSettings({ updateNotifs: $('update-notifs').checked }));
   ui.onAct($('release-check'), 'change', () => saveSettings({ releaseCheck: $('release-check').checked }));
@@ -306,8 +298,7 @@
 
   const SITE_TEXT = {
     yes: 'Saving your place',
-    no1: "Not saving. We'll ask once more.",
-    no2: "Not saving. We won't ask again.",
+    never: "Not saving. We won't ask.",
   };
 
   function drawSites() {
@@ -392,108 +383,6 @@
         },
       }));
   }, (message) => { $('move-error').textContent = message; });
-
-  // New episode alerts
-
-  // Firefox asks for its own consent before data may be sent to another service.
-  async function firefoxConsent() {
-    if (typeof api.runtime.getBrowserInfo !== 'function' || !api.permissions?.request) return true;
-    let asked;
-    try {
-      asked = api.permissions.request({ data_collection: ['websiteContent'] });
-    } catch {
-      return true; // Firefox versions without this permission; the page's own explanation applies.
-    }
-    return asked.catch((err) => {
-      if (/data_collection/.test(err?.message || '')) return true;
-      throw new Error("Firefox couldn't ask for permission. Try again.");
-    });
-  }
-
-  function drawAlerts() {
-    const on = state.settings.episodeAlerts;
-    if (changed('alertsOn', on)) {
-      ui.keepFocus($('alerts-actions'), () => $('alerts-actions').replaceChildren(...(on
-        ? [
-          button('Check now', async () => {
-            ui.showStatus('Checking for new episodes\u2026');
-            await send({ t: 'alertsCheck' });
-            await refresh();
-            ui.showStatus("Check finished. You'll get a notification for anything new.");
-          }),
-          button('Turn off alerts', () => saveSettings({ episodeAlerts: false }), { key: 'alerts' }),
-        ]
-        : [
-          button('Turn on alerts and send my series titles', async () => {
-            if (!(await firefoxConsent())) throw new Error('Alerts stay off because permission was not given.');
-            await saveSettings({ episodeAlerts: true });
-          }, { class: 'primary', key: 'alerts' }),
-        ])));
-      $('alerts-shows').hidden = !on;
-    }
-    if (!on) return;
-    const shows = entries
-      .filter((e) => e.type === 'series' && !e.hidden)
-      .map(({ id, title, muted, tvmaze }) => ({ id, title, muted: Boolean(muted), tvmaze: tvmaze || null }))
-      .sort((a, b) => Boolean(b.tvmaze?.candidates?.length) - Boolean(a.tvmaze?.candidates?.length) || a.title.localeCompare(b.title));
-    if (!changed('shows', [state.activeProfile, shows])) return;
-    $('no-shows').hidden = shows.length > 0;
-    $('shows').hidden = !shows.length;
-    ui.keepFocus($('shows'), () => $('shows').replaceChildren(...shows.map(showRow)));
-  }
-
-  function showRow(show) {
-    const tv = show.tvmaze;
-    const toggle = el('input', { type: 'checkbox', class: 'switch', role: 'switch', key: `mute:${show.id}`, 'aria-label': `Alerts for ${show.title}` });
-    toggle.checked = !show.muted;
-    ui.onAct(toggle, 'change', async () => {
-      try {
-        await send({ t: 'editEntry', id: show.id, patch: { muted: !toggle.checked } });
-      } finally {
-        drawn.shows = null;
-        await refresh();
-      }
-    });
-    let match = 'Not looked up yet';
-    if (tv?.candidates?.length) match = 'More than one possible match';
-    else if (tv?.none || tv?.candidates) match = 'No match on TVmaze, so no alerts';
-    else if (tv?.id) match = ui.link(`Matched to ${tv.name}`, tv.url);
-    return el('li', {},
-      el('div', { class: 'row' },
-        el('div', {}, el('strong', {}, show.title), el('span', { class: 'hint' }, match)),
-        el('span', { 'aria-hidden': 'true', class: 'muted' }, show.muted ? 'Muted' : ''),
-        toggle),
-      tv?.candidates?.length > 0 && picker(show));
-  }
-
-  function picker(show) {
-    const name = `pick:${show.id}`;
-    const choice = (value, label, url) => el('div', { class: 'choice' },
-      el('label', {}, el('input', { type: 'radio', name, value }), el('span', {}, label)),
-      url && ui.link('View', url, { 'aria-label': `View ${label} on TVmaze` }));
-    const error = el('p', { class: 'form-error', role: 'alert' });
-    const form = el('form', { class: 'picker' },
-      el('fieldset', {},
-        el('legend', {}, `Which show is this: ${show.title}?`),
-        show.tvmaze.candidates.map((c, i) => choice(i, c.year ? `${c.name} (${c.year})` : c.name, c.url)),
-        choice('none', 'None of these')),
-      error,
-      el('button', { type: 'submit' }, 'Save choice'));
-    ui.onAct(form, 'submit', async () => {
-      error.textContent = '';
-      const picked = form.querySelector('input:checked');
-      if (!picked) throw new Error('Choose a show, or None of these.');
-      await send({
-        t: 'pickShow',
-        id: show.id,
-        show: picked.value === 'none' ? null : show.tvmaze.candidates[Number(picked.value)],
-      });
-      await refresh();
-      $('settings-title').focus({ preventScroll: true });
-      ui.showStatus(`Saved your choice for ${show.title}.`);
-    }, (message) => { error.textContent = message; });
-    return form;
-  }
 
   // Auto-delete
 

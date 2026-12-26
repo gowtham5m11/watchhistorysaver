@@ -2,10 +2,18 @@
 
 What changed in each version, newest first.
 
+## 1.0.4
+
+- Asks each time you open a site that isn't saved yet, as soon as its video player appears. Before, it waited 5 minutes and stopped asking after two answers of no.
+- Added **Don't ask again** to the question, for sites you never want saved.
+- Removed new episode alerts. The extension no longer contacts TVmaze or sends titles there, and details saved for alerts are deleted.
+- YouTube is ignored, including YouTube videos on other sites.
+- The picture on the home page is now labelled as an example.
+
 ## 1.0.3
 
 - The question about saving on a site now says what is kept: the title, episode, time and page link.
-- The website and README explain near the top what is tracked, before and after you say yes or no.
+- The website and README explain near the top why the extension needs access to all sites, and what is tracked before and after you say yes or no.
 - The extension is now free software under the GPL 3.0 license, and the license is included in the download.
 - Added this list of changes. New releases show their notes from it.
 

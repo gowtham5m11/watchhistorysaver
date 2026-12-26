@@ -35,7 +35,6 @@ h1:focus { outline: none; }
 .entry h2 .year { font-weight: 400; color: var(--muted); }
 .entry .about { overflow-wrap: anywhere; }
 .entry .bar { margin-top: 8px; max-width: 420px; }
-.entry .note { margin-top: 6px; }
 .entry-actions { gap: 4px 16px; }
 .entry .panel { margin-top: 14px; }
 
@@ -74,11 +73,6 @@ h1:focus { outline: none; }
 .changes li + li { border-top: 1px solid var(--line); }
 .changes span { display: block; font-size: 14px; }
 
-.picker { margin-top: 10px; padding: 14px 16px; background: var(--surface); }
-.picker legend { font-weight: 600; margin-bottom: 6px; float: left; width: 100%; }
-.picker .choice { clear: both; display: flex; align-items: baseline; gap: 14px; padding: 3px 0; }
-.picker .choice label { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
-.picker button { margin-top: 10px; }
 
 .warning { padding: 10px 14px; background: var(--notice); color: var(--notice-text); }
 
