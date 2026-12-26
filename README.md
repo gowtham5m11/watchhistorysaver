@@ -4,6 +4,8 @@ A browser extension that remembers which episode you reached and where you stopp
 
 [![Download for Chrome, Brave and Arc](.github/download.svg)](https://github.com/gowtham5m11/watchhistorysaver/releases/latest/download/watch-history-saver.zip)
 
+[Website](https://gowtham5m11.github.io/watchhistorysaver/) · [Send feedback](https://gowtham5m11.github.io/watchhistorysaver/feedback.html), no account needed
+
 It doesn't host or provide videos. It works on pages you open yourself.
 
 ## What it does

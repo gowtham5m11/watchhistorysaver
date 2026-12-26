@@ -99,3 +99,64 @@ footer p { margin-bottom: 0.4rem; }
 
 .button { display: inline-block; padding: 0.55rem 1rem; border-radius: 6px; background: var(--accent); color: var(--bg, #fff); font-weight: 600; text-decoration: none; }
 .button:hover { text-decoration: underline; }
+
+/* Feedback page. These two match src/ui.css. */
+:root { --field-line: #7b8886; --danger: #b42318; }
+@media (prefers-color-scheme: dark) {
+  :root { --field-line: #71807d; --danger: #ff9b8f; }
+}
+
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.top a[aria-current] { color: var(--text); text-decoration: none; }
+#downloads { margin: 0.4rem 0 0; font-size: 0.95rem; }
+
+/* Buttons that are not links */
+button.button { font: inherit; font-weight: 600; border: 1px solid transparent; cursor: pointer; }
+button.quiet { background: none; color: var(--accent); border-color: var(--field-line); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.25rem 0; }
+.actions:empty { display: none; }
+
+/* Form */
+fieldset { border: 0; margin: 0 0 1.25rem; padding: 0; min-width: 0; }
+legend, .field > label { display: block; padding: 0; font-weight: 600; }
+.types { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.types label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; }
+.types input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
+.field { margin-bottom: 1.5rem; }
+.hint { margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--muted); }
+.field textarea, .field input {
+  display: block; width: 100%; padding: 0.6rem 0.75rem;
+  border: 1px solid var(--field-line); border-radius: 6px;
+  background: var(--bg); color: inherit; font: inherit;
+}
+.field textarea { min-height: 9rem; resize: vertical; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
+.below { display: flex; gap: 1rem; margin-top: 0.35rem; font-size: 0.95rem; }
+.below .error { color: var(--danger); }
+.below .count { margin-left: auto; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trap { position: absolute; left: -999rem; }
+#state { margin: 0 0 0.75rem; }
+#state:focus { outline: none; } /* focus is moved here only so it gets read out */
+
+/* A message, in the list and while it is paused */
+.entries { list-style: none; margin: 0; padding: 0; }
+.entries li { margin: 0; padding: 1.25rem 0; border-bottom: 1px solid var(--line); }
+.entries li:last-child:not(.new) { border-bottom: 0; }
+.entries .new { border-bottom: 4px solid var(--accent); }
+.entry-text { margin: 0 0 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.entry-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin: 0; font-size: 0.95rem; color: var(--muted); }
+.entry-meta code { margin-left: auto; }
+
+/* The minute before publishing: a playback line, like the one in the illustration */
+.timeline { display: flex; align-items: center; gap: 0.8rem; margin: 0.75rem 0 1.25rem; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.timeline .track { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.timeline .track span { display: block; height: 100%; background: var(--accent); transform: scaleX(var(--done, 0)); transform-origin: left; transition: transform 0.25s linear; }
+
+@media (prefers-reduced-motion: reduce) {
+  .timeline .track span { transition: none; }
+}
+@media (forced-colors: active) {
+  .timeline .track { border: 1px solid CanvasText; height: 6px; }
+  .timeline .track span { background: Highlight; forced-color-adjust: none; }
+}

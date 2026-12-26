@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds dist/watch-history-saver-VERSION.zip with manifest.json at its root.
+# The feedback page stays out: it works only on the website.
 # Needs bash, python3 and zip.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -13,5 +14,5 @@ fi
 mkdir -p dist
 out="dist/watch-history-saver-$version.zip"
 rm -f "$out"
-zip -q -r -X "$out" manifest.json src docs icons -x '*.DS_Store' '*/.*'
+zip -q -r -X "$out" manifest.json src docs icons -x '*.DS_Store' '*/.*' 'docs/feedback.*'
 echo "$out"

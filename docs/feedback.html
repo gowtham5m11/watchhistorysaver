@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://docs.google.com https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <title>Feedback: Watch History Saver</title>
+  <meta name="description" content="Report a problem or share an idea about the Watch History Saver extension. No account needed.">
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="index.html"><img src="icon.png" alt="">Watch History Saver</a>
+  <nav aria-label="Main">
+    <ul>
+      <li><a href="index.html#start">How it works</a></li>
+      <li><a href="index.html#install">Install</a></li>
+      <li><a href="index.html#whats-new">What’s new</a></li>
+      <li><a href="feedback.html" aria-current="page">Feedback</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+  <h1>Report a problem or share an idea</h1>
+  <p class="lead">No account, name or email needed.</p>
+
+  <section aria-labelledby="write-h">
+    <h2 id="write-h">Your message</h2>
+    <div id="panel">
+      <h3 id="state" tabindex="-1" aria-describedby="state-text" hidden></h3>
+      <div id="preview" hidden>
+        <p class="entry-text" id="preview-text" dir="auto"></p>
+        <p class="entry-meta"><span id="preview-type"></span><code id="preview-code"></code></p>
+      </div>
+      <div class="timeline" id="timeline" hidden>
+        <span class="track" aria-hidden="true"><span id="fill"></span></span>
+        <span id="left" role="timer" aria-live="off"></span>
+      </div>
+
+      <form id="form" novalidate hidden>
+        <fieldset>
+          <legend>What is it about?</legend>
+          <div class="types">
+            <label><input type="radio" name="type" value="Problem" checked>Problem</label>
+            <label><input type="radio" name="type" value="Idea">Idea</label>
+            <label><input type="radio" name="type" value="Other">Other</label>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="message">Message</label>
+          <p class="hint" id="message-hint">Don’t name the streaming site here. There’s a private box for it, or a link, below.</p>
+          <textarea id="message" rows="6" dir="auto" aria-describedby="message-hint message-error"></textarea>
+          <div class="below"><span class="error" id="message-error"></span><span class="count" id="count"></span></div>
+        </div>
+        <div class="field">
+          <label for="site">Which site or page did it happen on? (optional)</label>
+          <p class="hint" id="site-hint">Private: only the maker of this extension sees this. You can paste the link.</p>
+          <input type="text" id="site" maxlength="500" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="site-hint">
+        </div>
+        <div class="trap" aria-hidden="true"><label for="leave-empty">Leave this empty</label><input type="text" id="leave-empty" tabindex="-1" autocomplete="off"></div>
+        <div id="send-part">
+          <p>Messages are public, so leave out names, email addresses and anything private. After sending, you have one minute to change or delete it. <a href="privacy.html#feedback">How feedback is handled</a></p>
+          <button class="button" type="submit">Send message</button>
+        </div>
+      </form>
+
+      <div class="actions" id="actions" hidden></div>
+      <p id="state-text" hidden></p>
+      <p class="muted" id="private-site" hidden></p>
+      <noscript><p>This page needs JavaScript to send and show messages.</p></noscript>
+    </div>
+  </section>
+
+  <section aria-labelledby="list-h" id="public" hidden>
+    <h2 id="list-h">Public messages</h2>
+    <div>
+      <p class="muted">Written by visitors. Newest first.</p>
+      <p id="list-state"></p>
+      <ol class="entries" id="entries" role="list"></ol>
+      <div class="actions" id="list-actions"></div>
+    </div>
+  </section>
+  <p class="sr" role="status" id="live"></p>
+</main>
+
+<footer class="wrap">
+  <p><a href="index.html">Back to the introduction</a> · <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/gowtham5m11/watchhistorysaver">Source code</a></p>
+</footer>
+<script src="site.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

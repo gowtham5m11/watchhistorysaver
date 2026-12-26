@@ -459,7 +459,7 @@ async function backgroundTests() {
   await fresh();
   chrome.runtime.onInstalled.fire({ reason: 'install' }); await settle();
   chrome.runtime.onInstalled.fire({ reason: 'install' }); await settle();
-  eq('install opens the website once', opened, [`${EXT}docs/index.html`]);
+  eq('install opens the website once', opened, [WHS.config.WEBSITE_URL]);
   await visit(1, 5);
   await video(1, 'a', 50, 50);
   chrome.runtime.onInstalled.fire({ reason: 'update', previousVersion: '0.9.0' }); await settle();
