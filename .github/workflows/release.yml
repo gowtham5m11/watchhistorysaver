@@ -37,7 +37,8 @@ jobs:
             echo "The release tag does not match manifest version $version" >&2
             exit 1
           fi
-          echo "ZIP=dist/watch-history-saver-$version.zip" >> "$GITHUB_ENV"
+          # Not named ZIP, because the zip command reads options from that variable.
+          echo "PACKAGE=dist/watch-history-saver-$version.zip" >> "$GITHUB_ENV"
 
       - name: Build the zip
         run: bash package.sh
@@ -100,7 +101,7 @@ jobs:
               if tag in tags:
                   try:
                       fill(tag)
-                  except RuntimeError as error:
+                  except (RuntimeError, OSError) as error:
                       failed.append(tag)
                       print(f'::error title={tag}::' + str(error).replace('%', '%25').replace('\n', '%0A'))
           if os.environ['TAG'] in failed:
@@ -116,7 +117,7 @@ jobs:
             echo "Firefox keys are not set, so this step is skipped."
             exit 0
           fi
-          unzip -q "$ZIP" -d "$RUNNER_TEMP/package"
+          unzip -q "$PACKAGE" -d "$RUNNER_TEMP/package"
           # A timeout of 0 submits without waiting for Mozilla's review.
           npx --yes web-ext@10.10.0 sign --channel=listed --approval-timeout=0 --no-input \
             --source-dir="$RUNNER_TEMP/package" --artifacts-dir="$RUNNER_TEMP/signed"
@@ -162,7 +163,7 @@ jobs:
           print(f'::add-mask::{token}')
           auth = {'Authorization': f'Bearer {token}'}
 
-          with open(env['ZIP'], 'rb') as package:
+          with open(env['PACKAGE'], 'rb') as package:
               body = package.read()
           state = call(f'{HOST}/upload/{ITEM}:upload', body,
                        {**auth, 'Content-Type': 'application/zip'}).get('uploadState')
