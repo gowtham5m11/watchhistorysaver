@@ -55,7 +55,10 @@ jobs:
           NAME = 'watch-history-saver.zip'
 
           def run(*command, **options):
-              return subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE, **options).stdout.strip()
+              done = subprocess.run(command, text=True, capture_output=True, **options)
+              if done.returncode:
+                  raise RuntimeError(f"{' '.join(command[:3])} failed: {done.stderr.strip()}")
+              return done.stdout.strip()
 
           def gh(action, tag, *rest, **options):
               return run('gh', 'release', action, tag, *rest, '--repo', os.environ['GITHUB_REPOSITORY'], **options)
@@ -65,7 +68,7 @@ jobs:
               run('git', 'worktree', 'add', '--detach', folder, 'refs/tags/' + tag)
               made = os.path.join(folder, run('bash', 'package.sh', cwd=folder))
               if os.path.basename(made) != f'watch-history-saver-{tag[1:]}.zip':
-                  raise SystemExit(f'{tag} does not match the version in its manifest')
+                  raise RuntimeError(f'{tag} does not match the version in its manifest')
               return shutil.copy(made, os.path.join(folder, NAME))
 
           tags = run('git', 'tag', '--list', 'v*').split()
@@ -75,23 +78,33 @@ jobs:
               raise SystemExit('CHANGELOG.md has no notes for ' + os.environ['TAG'])
           newest = next(tag for tag in notes if tag in tags)
 
-          for tag in reversed(notes):
-              if tag not in tags:
-                  continue
+          def fill(tag):
               found = subprocess.run(['gh', 'release', 'view', tag, '--repo', os.environ['GITHUB_REPOSITORY'],
                                       '--json', 'body,assets'], capture_output=True, text=True)
               if found.returncode:
                   gh('create', tag, build(tag), '--verify-tag', '--title', tag, '--notes-file', '-',
                      '--latest=' + str(tag == newest).lower(), input=notes[tag])
                   print('Created', tag)
-                  continue
+                  return
               release = json.loads(found.stdout)
-              if not release['body'].strip():
-                  gh('edit', tag, '--notes-file', '-', input=notes[tag])
-                  print('Added notes to', tag)
               if NAME not in [asset['name'] for asset in release['assets']]:
                   gh('upload', tag, build(tag))
                   print('Added the zip to', tag)
+              if not release['body'].strip():
+                  gh('edit', tag, '--notes-file', '-', input=notes[tag])
+                  print('Added notes to', tag)
+
+          # An older version that fails is reported, but doesn't stop the pushed one.
+          failed = []
+          for tag in notes:
+              if tag in tags:
+                  try:
+                      fill(tag)
+                  except RuntimeError as error:
+                      failed.append(tag)
+                      print(f'::error title={tag}::' + str(error).replace('%', '%25').replace('\n', '%0A'))
+          if os.environ['TAG'] in failed:
+              raise SystemExit(1)
           PY
 
       - name: Submit to Firefox Add-ons
