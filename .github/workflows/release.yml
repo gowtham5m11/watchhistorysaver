@@ -1,4 +1,6 @@
-# Publishing a GitHub release builds the zip, attaches it, and submits it to
+# Pushing a version tag such as v1.0.4 creates the GitHub release with its zip
+# and its notes from CHANGELOG.md. Older tags that have no release get one too.
+# It then submits the pushed version to
 # each store whose secrets exist. The first submission to a store is manual.
 #
 # Firefox secrets: AMO_JWT_ISSUER, AMO_JWT_SECRET
@@ -7,8 +9,11 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
+
+# One at a time, so two tags pushed together don't create the same release twice.
+concurrency: release
 
 permissions:
   contents: write
@@ -18,10 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Check that the tag matches the manifest
@@ -36,34 +42,56 @@ jobs:
       - name: Build the zip
         run: bash package.sh
 
-      - name: Attach the zip to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # A name without the version keeps the download buttons working for every release.
-          cp "$ZIP" "$RUNNER_TEMP/watch-history-saver.zip"
-          gh release upload "$TAG" "$RUNNER_TEMP/watch-history-saver.zip" --clobber --repo "$GITHUB_REPOSITORY"
-
-      # Fills in every release that has no notes yet, and leaves written notes alone.
-      - name: Add the notes from CHANGELOG.md
+      # Notes and zips that a release already has are left alone.
+      - name: Create the releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
-          import os, re, subprocess
+          import json, os, re, shutil, subprocess
 
-          repo = ['--repo', os.environ['GITHUB_REPOSITORY']]
+          TEMP = os.environ['RUNNER_TEMP']
+          # A name without the version keeps the download buttons working for every release.
+          NAME = 'watch-history-saver.zip'
+
+          def run(*command, **options):
+              return subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE, **options).stdout.strip()
+
+          def gh(action, tag, *rest, **options):
+              return run('gh', 'release', action, tag, *rest, '--repo', os.environ['GITHUB_REPOSITORY'], **options)
+
+          def build(tag):
+              folder = os.path.join(TEMP, tag)
+              run('git', 'worktree', 'add', '--detach', folder, 'refs/tags/' + tag)
+              made = os.path.join(folder, run('bash', 'package.sh', cwd=folder))
+              if os.path.basename(made) != f'watch-history-saver-{tag[1:]}.zip':
+                  raise SystemExit(f'{tag} does not match the version in its manifest')
+              return shutil.copy(made, os.path.join(folder, NAME))
+
+          tags = run('git', 'tag', '--list', 'v*').split()
           parts = re.split(r'^## (\S+)\n', open('CHANGELOG.md', encoding='utf-8').read(), flags=re.M)[1:]
-          for version, notes in zip(parts[::2], parts[1::2]):
-              tag = 'v' + version
-              found = subprocess.run(['gh', 'release', 'view', tag, *repo, '--json', 'body', '--jq', '.body'],
-                                     capture_output=True, text=True)
-              if found.returncode == 0 and not found.stdout.strip():
-                  subprocess.run(['gh', 'release', 'edit', tag, *repo, '--notes-file', '-'],
-                                 input=notes.strip(), text=True, check=True)
+          notes = {'v' + version: text.strip() for version, text in zip(parts[::2], parts[1::2])}
+          if os.environ['TAG'] not in notes:
+              raise SystemExit('CHANGELOG.md has no notes for ' + os.environ['TAG'])
+          newest = next(tag for tag in notes if tag in tags)
+
+          for tag in reversed(notes):
+              if tag not in tags:
+                  continue
+              found = subprocess.run(['gh', 'release', 'view', tag, '--repo', os.environ['GITHUB_REPOSITORY'],
+                                      '--json', 'body,assets'], capture_output=True, text=True)
+              if found.returncode:
+                  gh('create', tag, build(tag), '--verify-tag', '--title', tag, '--notes-file', '-',
+                     '--latest=' + str(tag == newest).lower(), input=notes[tag])
+                  print('Created', tag)
+                  continue
+              release = json.loads(found.stdout)
+              if not release['body'].strip():
+                  gh('edit', tag, '--notes-file', '-', input=notes[tag])
                   print('Added notes to', tag)
-          if os.environ['TAG'] not in ['v' + version for version in parts[::2]]:
-              print('::warning::CHANGELOG.md has no notes for ' + os.environ['TAG'])
+              if NAME not in [asset['name'] for asset in release['assets']]:
+                  gh('upload', tag, build(tag))
+                  print('Added the zip to', tag)
           PY
 
       - name: Submit to Firefox Add-ons

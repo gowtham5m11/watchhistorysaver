@@ -4,6 +4,8 @@ What changed in each version, newest first.
 
 ## 1.0.4
 
+Commit [391b2cd](https://github.com/gowtham5m11/watchhistorysaver/commit/391b2cd)
+
 - Asks each time you open a site that isn't saved yet, as soon as its video player appears. Before, it waited 5 minutes and stopped asking after two answers of no.
 - Added **Don't ask again** to the question, for sites you never want saved.
 - Removed new episode alerts. The extension no longer contacts TVmaze or sends titles there, and details saved for alerts are deleted.
@@ -11,6 +13,8 @@ What changed in each version, newest first.
 - The picture on the home page is now labelled as an example.
 
 ## 1.0.3
+
+Commit [17fd0ef](https://github.com/gowtham5m11/watchhistorysaver/commit/17fd0ef)
 
 - The question about saving on a site now says what is kept: the title, episode, time and page link.
 - The website and README explain near the top why the extension needs access to all sites, and what is tracked before and after you say yes or no.
